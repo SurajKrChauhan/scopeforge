@@ -127,6 +127,8 @@ class ApiTokenMiddleware:
             or path.startswith("/api/v1/auth/login")
             or path.startswith("/api/v1/auth/password-reset/request")
             or path.startswith("/api/v1/auth/password-reset/confirm")
+            or path.startswith("/api/v1/auth/email-verification/request")
+            or path.startswith("/api/v1/auth/email-verification/confirm")
         ):
             await self.app(scope, receive, send)
             return
