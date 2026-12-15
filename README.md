@@ -21,14 +21,14 @@ ScopeForge is an open-source, modular toolkit for ethical research, network inte
 | Domain registration (RDAP) | Retrieves public registration events, status and nameservers via rdap.org. |
 | Email domain security | Reviews public SPF, DMARC, MX and CAA DNS records; optionally checks one supplied DKIM selector. |
 | Website metadata | Extracts title, description, author, canonical and Open Graph metadata from public HTTPS pages. |
-| File metadata | Inspects uploaded file name, size, basic signature and SHA-256 in memory; does not extract embedded EXIF. |
+| File metadata | Inspects uploaded file name, size, basic signature and SHA-256 in memory; individual files are capped at 5 MiB; does not extract embedded EXIF. |
 | DNS propagation comparison | Compares A, AAAA and MX answers from Cloudflare and Google public DNS-over-HTTPS endpoints. |
 | Passive subdomain discovery | Lists names observed in public certificate-transparency logs via crt.sh; no target scanning. |
 | TLS certificate expiry | Reports remaining validity for a verified certificate served on public TCP port 443; point-in-time only. |
 | Combined domain security report | Aggregates email DNS posture, TLS certificate expiry and public DNS resolver comparisons, preserving partial results when a provider is unavailable. |
 | Account activity history | Stores tool name, status and timestamp in SQLite per signed-in account; no query or result content is saved. |
 | JSON/CSV reports | Downloads the latest module result as JSON or a spreadsheet-friendly CSV from the dashboard. |
-| API rate limiting | Limits API requests to 60 per client address per minute using an in-memory sliding window. |
+| API rate limiting | Limits API requests to 60 per client address per minute using an in-memory sliding window. |\n| Request body limits | Rejects API JSON bodies above 1 MiB and upload requests above the multipart allowance before parsing. |
 | Optional API bearer token | Provides a separate single-operator access gate configured through the environment. |
 | Request audit events | Logs request ID, method, status and duration without logging client IP, URL, query or request body. |
 
@@ -141,6 +141,14 @@ Password recovery and registration email verification are separate flows. A pass
 - No IP address, user-agent string or device fingerprint is stored for session identification.
 
 These controls improve account visibility but do not replace email verification, password recovery, role-based access control or a production security audit.
+
+## API request and upload limits
+
+- API request bodies are bounded before FastAPI parses them: JSON and other API requests are limited to 1 MiB.
+- The file-metadata endpoint allows a bounded multipart envelope and enforces a separate 5 MiB maximum on the uploaded file bytes.
+- Oversized requests return HTTP 413. Upload contents are read in memory only and are not persisted.
+- The multipart filename and declared MIME type are untrusted client metadata; the signature label is a basic header check, not malware scanning or proof that a file is safe.
+- The application buffers bounded API request bodies to enforce the limit. A reverse proxy should also enforce request-body limits and connection/time limits before requests reach the app.
 
 ## Run tests
 
