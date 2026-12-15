@@ -19,6 +19,7 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Robots.txt inspection and sitemap URL extraction
 
 ## Next modules
+- [x] Passive email-domain posture review (SPF, DMARC, MX, CAA and optional DKIM selector)
 - [ ] Strengthen outbound request isolation against DNS rebinding before exposing the service publicly
 - [ ] Add explicit RDAP provider rate limiting and caching
 - [x] Domain registration lookup using RDAP with public-data caveats
