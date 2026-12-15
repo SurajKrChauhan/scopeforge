@@ -5,6 +5,7 @@ import asyncio
 import http.client
 import ipaddress
 import socket
+import ssl
 from urllib.parse import urlsplit
 
 import httpx
@@ -16,7 +17,7 @@ class _PinnedHTTPSConnection(http.client.HTTPSConnection):
     """HTTPSConnection that dials a validated IP but verifies the original host."""
 
     def __init__(self, hostname: str, address: str, timeout: float):
-        super().__init__(hostname, port=443, timeout=timeout, context=httpx.create_ssl_context())
+        super().__init__(hostname, port=443, timeout=timeout, context=ssl.create_default_context())
         self._validated_address = address
 
     def connect(self) -> None:
@@ -101,7 +102,7 @@ def fetch_public_https_sync(
 
     request_headers = {"User-Agent": "ScopeForge/1.0 (public HTTPS inspection)"}
     request_headers.update(headers or {})
-    last_error: OSError | http.client.HTTPException | ssl_error_type | None = None
+    last_error: OSError | http.client.HTTPException | None = None
     for address in addresses:
         try:
             body, status, response_headers = _request_one(
