@@ -62,7 +62,7 @@ async def lookup_domain_registration(domain: str) -> dict:
         "status": payload.get("status", []),
         "events": events,
         "nameservers": nameservers,
-        "secure_dns": payload.get("secureDNS", {}).get("delegationSigned"),
+        "secure_dns": (payload.get("secureDNS") or {}).get("delegationSigned"),
         "rdap_source": response.url.host,
         "notice": "Registration data is public, may be redacted, and can be incomplete or delayed.",
     }
