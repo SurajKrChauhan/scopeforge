@@ -1,5 +1,6 @@
 """ScopeForge FastAPI application."""
 from fastapi import FastAPI, HTTPException, UploadFile, File, Header, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
@@ -15,7 +16,7 @@ from app.modules.metadata_analysis import extract_website_metadata, inspect_uplo
 from app.modules.email_domain_security import analyze_email_domain_security
 from app.modules.network_intelligence import check_dns_propagation, discover_passive_subdomains, inspect_certificate_expiry
 from app.modules.domain_security_report import build_domain_security_report
-from app.middleware import RateLimitAuditMiddleware, ApiTokenMiddleware, SecurityHeadersMiddleware, RequestSizeLimitMiddleware
+from app.middleware import RateLimitAuditMiddleware, ApiTokenMiddleware, SecurityHeadersMiddleware, RequestSizeLimitMiddleware, parse_cors_origins
 from app import database
 from app.login_security import LoginAttemptLimiter
 from app.email_delivery import EmailDeliveryError, send_password_reset_email, send_email_verification
@@ -28,6 +29,19 @@ app.add_middleware(ApiTokenMiddleware)
 app.add_middleware(RequestSizeLimitMiddleware)
 app.add_middleware(RateLimitAuditMiddleware, requests=60, window_seconds=60)
 app.add_middleware(SecurityHeadersMiddleware)
+
+# Cross-origin browser access is disabled by default. Only explicit trusted
+# frontend origins are accepted; wildcard origins are rejected.
+cors_origins = parse_cors_origins(os.environ.get("SCOPEFORGE_CORS_ORIGINS", ""))
+if cors_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=cors_origins,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-CSRF-Token"],
+        max_age=600,
+    )
 STATIC_DIR=Path(__file__).parent/"static"
 app.mount("/static",StaticFiles(directory=STATIC_DIR),name="static")
 
