@@ -106,3 +106,47 @@ class RateLimitAuditMiddleware:
                 "status_code": status_code,
                 "duration_ms": round((time.monotonic() - started) * 1000, 2),
             })
+
+
+class ApiTokenMiddleware:
+    """Optionally protect API routes with a single-operator bearer token.
+
+    When SCOPEFORGE_API_TOKEN is unset, local development remains open.
+    When configured, every /api/ request must provide the matching bearer
+    token. Token values are never logged or persisted by this middleware.
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or not scope.get("path", "").startswith("/api/"):
+            await self.app(scope, receive, send)
+            return
+
+        import hmac
+        import os
+
+        expected = os.environ.get("SCOPEFORGE_API_TOKEN", "")
+        if not expected:
+            await self.app(scope, receive, send)
+            return
+
+        headers = dict(scope.get("headers", []))
+        authorization = headers.get(b"authorization", b"").decode("latin-1")
+        scheme, _, supplied = authorization.partition(" ")
+        if scheme.lower() != "bearer" or not supplied or not hmac.compare_digest(supplied, expected):
+            body = b'{"detail":"A valid API bearer token is required."}'
+            await send({
+                "type": "http.response.start",
+                "status": 401,
+                "headers": [
+                    (b"content-type", b"application/json"),
+                    (b"content-length", str(len(body)).encode("ascii")),
+                    (b"www-authenticate", b"Bearer"),
+                ],
+            })
+            await send({"type": "http.response.body", "body": body})
+            return
+
+        await self.app(scope, receive, send)
