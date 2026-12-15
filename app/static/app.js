@@ -168,8 +168,6 @@ const registerEmail = document.querySelector("#register-email");
 registerButton.addEventListener("click", async () => {
  if (registerFields.hidden) {
   registerFields.hidden = false;
-  registerUsername.required = true;
-  registerEmail.required = true;
   registerButton.textContent = "Submit registration";
   accountNote.textContent = "Choose a username and enter your email address to create an account.";
   registerUsername.focus();
@@ -196,8 +194,6 @@ registerButton.addEventListener("click", async () => {
   registerUsername.value = "";
   registerEmail.value = "";
   registerButton.textContent = "Create account";
-  registerUsername.required = false;
-  registerEmail.required = false;
   await loadHistory();
   accountPassword.value = "";
  } catch (error) {
