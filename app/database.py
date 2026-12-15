@@ -58,7 +58,8 @@ def initialize_database() -> None:
                 token_hash TEXT NOT NULL UNIQUE,
                 created_at TEXT NOT NULL,
                 expires_at TEXT NOT NULL,
-                revoked_at TEXT
+                revoked_at TEXT,
+                csrf_token_hash TEXT
             );
             CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
             CREATE INDEX IF NOT EXISTS idx_sessions_expires_at ON sessions(expires_at);
@@ -83,6 +84,9 @@ def initialize_database() -> None:
                 ON activity_history(user_id, created_at DESC);
             """
         )
+        session_columns = {row["name"] for row in db.execute("PRAGMA table_info(sessions)")}
+        if "csrf_token_hash" not in session_columns:
+            db.execute("ALTER TABLE sessions ADD COLUMN csrf_token_hash TEXT")
         columns = {row["name"] for row in db.execute("PRAGMA table_info(users)")}
         if "email_verified" not in columns:
             # Existing accounts are grandfathered in; only newly registered users must verify.
@@ -149,16 +153,43 @@ def authenticate_user(identity: str, password: str) -> dict | None:
 
 
 def create_session(user_id: int) -> dict:
+    """Create a random session and a separate synchronizer CSRF token."""
     raw_token = secrets.token_urlsafe(32)
+    csrf_token = secrets.token_urlsafe(32)
     now = _utc_now()
     expires = now + timedelta(days=SESSION_DAYS)
     token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
+    csrf_hash = hashlib.sha256(csrf_token.encode()).hexdigest()
     with connect() as db:
         db.execute(
-            "INSERT INTO sessions(user_id,token_hash,created_at,expires_at) VALUES(?,?,?,?)",
-            (user_id, token_hash, now.isoformat(), expires.isoformat()),
+            """INSERT INTO sessions(user_id,token_hash,created_at,expires_at,csrf_token_hash)
+               VALUES(?,?,?,?,?)""",
+            (user_id, token_hash, now.isoformat(), expires.isoformat(), csrf_hash),
         )
-    return {"access_token": raw_token, "token_type": "bearer", "expires_in": SESSION_DAYS * 86400}
+    return {
+        "access_token": raw_token,
+        "csrf_token": csrf_token,
+        "token_type": "bearer",
+        "expires_in": SESSION_DAYS * 86400,
+    }
+
+
+def get_user_for_cookie(token: str, csrf_token: str) -> dict | None:
+    """Authenticate an HttpOnly session cookie with its session-bound CSRF token."""
+    if not token or len(token) > 512 or not csrf_token or len(csrf_token) > 512:
+        return None
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    csrf_hash = hashlib.sha256(csrf_token.encode()).hexdigest()
+    now = _utc_now().isoformat()
+    with connect() as db:
+        row = db.execute(
+            """SELECT users.id, users.username, users.email
+               FROM sessions JOIN users ON users.id = sessions.user_id
+               WHERE sessions.token_hash = ? AND sessions.csrf_token_hash = ?
+                 AND sessions.revoked_at IS NULL AND sessions.expires_at > ?""",
+            (token_hash, csrf_hash, now),
+        ).fetchone()
+    return dict(row) if row else None
 
 
 def get_user_for_token(token: str) -> dict | None:
