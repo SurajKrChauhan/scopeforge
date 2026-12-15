@@ -15,7 +15,7 @@ from app.modules.metadata_analysis import extract_website_metadata, inspect_uplo
 from app.modules.email_domain_security import analyze_email_domain_security
 from app.modules.network_intelligence import check_dns_propagation, discover_passive_subdomains, inspect_certificate_expiry
 from app.modules.domain_security_report import build_domain_security_report
-from app.middleware import RateLimitAuditMiddleware, ApiTokenMiddleware
+from app.middleware import RateLimitAuditMiddleware, ApiTokenMiddleware, SecurityHeadersMiddleware
 from app import database
 from app.login_security import LoginAttemptLimiter
 from app.email_delivery import EmailDeliveryError, send_password_reset_email, send_email_verification
@@ -26,6 +26,7 @@ password_reset_limiter = LoginAttemptLimiter(attempts=3, window_seconds=900)
 email_verification_limiter = LoginAttemptLimiter(attempts=3, window_seconds=900)
 app.add_middleware(ApiTokenMiddleware)
 app.add_middleware(RateLimitAuditMiddleware, requests=60, window_seconds=60)
+app.add_middleware(SecurityHeadersMiddleware)
 STATIC_DIR=Path(__file__).parent/"static"
 app.mount("/static",StaticFiles(directory=STATIC_DIR),name="static")
 
