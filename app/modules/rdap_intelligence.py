@@ -1,7 +1,8 @@
 """Domain registration data via the public RDAP service.
 
-RDAP replaces legacy WHOIS text parsing with structured registration data.
 The public rdap.org service may redirect requests to an authoritative registry.
+Redirects are deliberately disabled: following an untrusted redirect would create
+an additional server-side request target requiring independent SSRF validation.
 """
 import re
 
@@ -27,8 +28,7 @@ async def lookup_domain_registration(domain: str) -> dict:
     try:
         async with httpx.AsyncClient(
             timeout=httpx.Timeout(10.0, connect=5.0),
-            follow_redirects=True,
-            max_redirects=4,
+            follow_redirects=False,
             trust_env=False,
             headers={"User-Agent": "ScopeForge/0.4 (+https://github.com/SurajKrChauhan/scopeforge)"},
         ) as client:
@@ -36,6 +36,10 @@ async def lookup_domain_registration(domain: str) -> dict:
     except httpx.HTTPError as exc:
         raise LookupError("The RDAP service could not be reached.") from exc
 
+    if 300 <= response.status_code < 400:
+        raise LookupError("The RDAP service redirected. Redirects are disabled for server-side request safety.")
+    if len(response.content) > 1_000_000:
+        raise LookupError("The RDAP service response exceeded the 1 MB limit.")
     if response.status_code == 404:
         raise LookupError("No RDAP registration record was found for this domain.")
     if response.status_code >= 400:
@@ -45,6 +49,8 @@ async def lookup_domain_registration(domain: str) -> dict:
         payload = response.json()
     except ValueError as exc:
         raise LookupError("The RDAP service returned an unreadable response.") from exc
+    if not isinstance(payload, dict):
+        raise LookupError("The RDAP service returned an unexpected response.")
 
     events = [
         {"action": item.get("eventAction"), "date": item.get("eventDate")}
