@@ -39,11 +39,11 @@ def validate_public_https_url(value: str) -> str:
                 raise LookupError("The hostname has no address records.")
             for item in addresses:
                 resolved = ipaddress.ip_address(item)
-                if not resolved.is_global:
+                if resolved.is_multicast or not resolved.is_global:
                     raise InvalidTarget("The hostname resolves to a private or non-global IP address.")
             authority = host
         else:
-            if not address.is_global:
+            if address.is_multicast or not address.is_global:
                 raise InvalidTarget("Private and non-global IP addresses are not allowed.")
             authority = f"[{address}]" if address.version == 6 else str(address)
         # Rebuild authority from the normalized hostname/address, never preserve
