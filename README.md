@@ -170,6 +170,10 @@ GitHub Actions runs the test suite on pushes and pull requests to `main`.
 
 Web inspection accepts HTTPS URLs on standard port 443, rejects credentials and any hostname with a non-global DNS answer, and does not follow redirects. The outbound HTTPS transport resolves the hostname, validates every returned address, and connects directly to one of those exact IPs while retaining TLS hostname verification; it does not perform a second DNS lookup for the connection. RDAP uses the same pinned transport. Keep outbound network restrictions and deployment isolation in place as defense-in-depth; this does not replace a full security audit. Sitemap URLs are extracted but not fetched.
 
+## RDAP provider protection
+
+The RDAP module uses a bounded in-memory cache for successful registration responses (one-hour TTL, up to 512 domains) and spaces outbound requests by at least one second per application process. Cache hits do not contact the provider. Error responses are not cached. This reduces repeat traffic but is not a global quota: each worker or replica has independent cache and throttle state. Use a shared edge rate limiter for multi-worker or public deployments.
+
 ## Email domain security
 
 The passive email-domain security endpoint checks SPF and DMARC TXT records, MX availability and CAA records. You may optionally supply a DKIM selector to check its public DNS TXT record. It does not send email, test mailboxes, or prove that a policy is correctly deployed. DNS results may be cached or incomplete.
@@ -193,6 +197,7 @@ Endpoint: `GET /api/v1/domain/email-security/{domain}?dkim_selector=selector` (t
 ## Privacy and data sources
 
 - RDAP lookups send the requested domain to the public rdap.org service through the DNS-pinned HTTPS transport. Redirects are deliberately not followed; a registry redirect must be handled through a separately validated provider flow. Returned registration data can be redacted or incomplete.
+- Successful RDAP responses are cached in process memory for up to one hour (maximum 512 domains); cache entries expire automatically and are not persisted. The application spaces outbound RDAP request starts by at least one second per process. Cache and throttle state are process-local, so multiple workers/replicas need a shared edge rate limiter and may make separate cache-miss requests.
 - Website metadata inspection fetches the submitted public HTTPS page using the same restrictions as web inspection. Metadata is publisher-controlled and is not verified fact.
 - File metadata inspection accepts uploads up to 5 MB, calculates a SHA-256 hash in memory, and does not save uploaded contents or extract embedded EXIF/document metadata. Do not upload confidential files to a remotely hosted instance.
 
