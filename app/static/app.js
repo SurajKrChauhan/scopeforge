@@ -1,15 +1,32 @@
+const API_TOKEN_KEY="scopeforge.api-token.session.v1";
+function apiFetch(url, options={}) {
+ const headers = new Headers(options.headers || {});
+ let token = "";
+ try { token = sessionStorage.getItem(API_TOKEN_KEY) || ""; } catch {}
+ if (token) headers.set("Authorization", "Bearer " + token);
+ return fetch(url, {...options, headers});
+}
+const tokenInput=document.querySelector("#api-token");
+try { tokenInput.value=sessionStorage.getItem(API_TOKEN_KEY)||""; } catch {}
+tokenInput.addEventListener("change",()=>{
+ try {
+  if(tokenInput.value.trim()) sessionStorage.setItem(API_TOKEN_KEY,tokenInput.value.trim());
+  else sessionStorage.removeItem(API_TOKEN_KEY);
+  $("#token-note").textContent="Token saved for this browser tab session only.";
+ } catch { $("#token-note").textContent="Session storage is unavailable; token will not be saved."; }
+});
 const $=s=>document.querySelector(s),workspace=$("#workspace"),fields=$("#tool-fields"),result=$("#result"),form=$("#tool-form");
 const tools={
-ip:{title:"Public IP Intelligence",label:"Public IPv4 or IPv6 address",placeholder:"8.8.8.8",run:v=>fetch("/api/v1/ip/"+encodeURIComponent(v))},
-dns:{title:"DNS Records",label:"Domain name",placeholder:"example.com",run:v=>fetch("/api/v1/dns/"+encodeURIComponent(v))},
-ptr:{title:"Reverse DNS",label:"Public IP address",placeholder:"8.8.8.8",run:v=>fetch("/api/v1/reverse-dns/"+encodeURIComponent(v))},
-tls:{title:"TLS Certificate Inspector",label:"Domain name",placeholder:"example.com",run:v=>fetch("/api/v1/tls/"+encodeURIComponent(v))},
-password:{title:"Password Strength (local heuristic)",label:"Sample text to analyze",placeholder:"Do not enter a password you actively use",type:"password",run:v=>fetch("/api/v1/analyze/password",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:v})})},
-email:{title:"Email Header Parser (offline)",label:"Paste raw email headers",placeholder:"Received: from ...\\nAuthentication-Results: ...",type:"textarea",run:v=>fetch("/api/v1/analyze/email-headers",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({headers:v})})},headers:{title:"HTTP Security Headers",label:"Public HTTPS website URL",placeholder:"https://example.com",run:v=>fetch("/api/v1/web/security-headers?url="+encodeURIComponent(v))},robots:{title:"Robots.txt Inspector",label:"Public HTTPS website URL",placeholder:"https://example.com",run:v=>fetch("/api/v1/web/robots?url="+encodeURIComponent(v))},rdap:{title:"Domain Registration (RDAP)",label:"Domain name",placeholder:"example.com",run:v=>fetch("/api/v1/domain/registration/"+encodeURIComponent(v))},
-emailsec:{title:"Email Domain Security",label:"Domain name (optional DKIM selector: domain.com|selector)",placeholder:"example.com",type:"emailsec",run:v=>{const [domain,selector]=v.split("|").map(x=>x.trim());const query=selector?"?dkim_selector="+encodeURIComponent(selector):"";return fetch("/api/v1/domain/email-security/"+encodeURIComponent(domain)+query)}},metadata:{title:"Website Metadata",label:"Public HTTPS website URL",placeholder:"https://example.com",run:v=>fetch("/api/v1/web/metadata?url="+encodeURIComponent(v))},file:{title:"Local File Metadata",label:"Choose a file (maximum 5 MB)",type:"file",run:v=>{const data=new FormData();data.append("file",v);return fetch("/api/v1/analyze/file-metadata",{method:"POST",body:data})}}};
-tools.dnsprop={title:"DNS Propagation Check",label:"Domain name",placeholder:"example.com",run:v=>fetch("/api/v1/network/dns-propagation/"+encodeURIComponent(v))};
-tools.subdomains={title:"Passive Subdomain Discovery",label:"Domain you own or are authorized to assess",placeholder:"example.com",run:v=>fetch("/api/v1/network/subdomains/"+encodeURIComponent(v))};
-tools.certexpiry={title:"TLS Certificate Expiry",label:"Public hostname",placeholder:"example.com",run:v=>fetch("/api/v1/network/certificate-expiry/"+encodeURIComponent(v))};
+ip:{title:"Public IP Intelligence",label:"Public IPv4 or IPv6 address",placeholder:"8.8.8.8",run:v=>apiFetch("/api/v1/ip/"+encodeURIComponent(v))},
+dns:{title:"DNS Records",label:"Domain name",placeholder:"example.com",run:v=>apiFetch("/api/v1/dns/"+encodeURIComponent(v))},
+ptr:{title:"Reverse DNS",label:"Public IP address",placeholder:"8.8.8.8",run:v=>apiFetch("/api/v1/reverse-dns/"+encodeURIComponent(v))},
+tls:{title:"TLS Certificate Inspector",label:"Domain name",placeholder:"example.com",run:v=>apiFetch("/api/v1/tls/"+encodeURIComponent(v))},
+password:{title:"Password Strength (local heuristic)",label:"Sample text to analyze",placeholder:"Do not enter a password you actively use",type:"password",run:v=>apiFetch("/api/v1/analyze/password",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:v})})},
+email:{title:"Email Header Parser (offline)",label:"Paste raw email headers",placeholder:"Received: from ...\\nAuthentication-Results: ...",type:"textarea",run:v=>apiFetch("/api/v1/analyze/email-headers",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({headers:v})})},headers:{title:"HTTP Security Headers",label:"Public HTTPS website URL",placeholder:"https://example.com",run:v=>apiFetch("/api/v1/web/security-headers?url="+encodeURIComponent(v))},robots:{title:"Robots.txt Inspector",label:"Public HTTPS website URL",placeholder:"https://example.com",run:v=>apiFetch("/api/v1/web/robots?url="+encodeURIComponent(v))},rdap:{title:"Domain Registration (RDAP)",label:"Domain name",placeholder:"example.com",run:v=>apiFetch("/api/v1/domain/registration/"+encodeURIComponent(v))},
+emailsec:{title:"Email Domain Security",label:"Domain name (optional DKIM selector: domain.com|selector)",placeholder:"example.com",type:"emailsec",run:v=>{const [domain,selector]=v.split("|").map(x=>x.trim());const query=selector?"?dkim_selector="+encodeURIComponent(selector):"";return apiFetch("/api/v1/domain/email-security/"+encodeURIComponent(domain)+query)}},metadata:{title:"Website Metadata",label:"Public HTTPS website URL",placeholder:"https://example.com",run:v=>apiFetch("/api/v1/web/metadata?url="+encodeURIComponent(v))},file:{title:"Local File Metadata",label:"Choose a file (maximum 5 MB)",type:"file",run:v=>{const data=new FormData();data.append("file",v);return apiFetch("/api/v1/analyze/file-metadata",{method:"POST",body:data})}}};
+tools.dnsprop={title:"DNS Propagation Check",label:"Domain name",placeholder:"example.com",run:v=>apiFetch("/api/v1/network/dns-propagation/"+encodeURIComponent(v))};
+tools.subdomains={title:"Passive Subdomain Discovery",label:"Domain you own or are authorized to assess",placeholder:"example.com",run:v=>apiFetch("/api/v1/network/subdomains/"+encodeURIComponent(v))};
+tools.certexpiry={title:"TLS Certificate Expiry",label:"Public hostname",placeholder:"example.com",run:v=>apiFetch("/api/v1/network/certificate-expiry/"+encodeURIComponent(v))};
 let active="";
 const HISTORY_KEY="scopeforge.activity.v1";
 const HISTORY_PREF_KEY="scopeforge.activity.enabled.v1";
@@ -88,4 +105,4 @@ function openTool(key){active=key;const t=tools[key];$("#tool-title").textConten
 $("#close-tool").addEventListener("click",()=>workspace.hidden=true);
 form.addEventListener("submit",async e=>{e.preventDefault();const input=$("#tool-input");const value=tools[active].type==="file"?input.files[0]:input.value.trim();if(!value)return;result.textContent="Running…";try{const response=await tools[active].run(value),data=await response.json();if(!response.ok)throw new Error(data.detail||"Request failed");result.replaceChildren();const pre=document.createElement("pre");pre.textContent=JSON.stringify(data,null,2);result.append(pre);addReportDownloads(data);recordActivity("success")}catch(err){result.replaceChildren();const p=document.createElement("p");p.className="error";p.textContent=err.message;result.append(p);recordActivity("error")}});
 
-tools.domainreport={title:"Combined Domain Security Report",label:"Domain name",placeholder:"example.com",run:v=>fetch("/api/v1/report/domain/"+encodeURIComponent(v))};
+tools.domainreport={title:"Combined Domain Security Report",label:"Domain name",placeholder:"example.com",run:v=>apiFetch("/api/v1/report/domain/"+encodeURIComponent(v))};
