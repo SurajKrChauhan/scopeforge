@@ -36,3 +36,5 @@
 
 .history-heading .clear-history{margin:0}
 .history-panel .history-note{margin:12px 0}
+
+#register-fields{grid-column:1/-1;grid-template-columns:1fr 1fr;gap:8px}#register-fields:not([hidden]){display:grid}@media(max-width:520px){#register-fields{grid-template-columns:1fr}}
