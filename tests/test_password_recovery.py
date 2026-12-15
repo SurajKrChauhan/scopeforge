@@ -15,6 +15,9 @@ def _prepare_client(tmp_path, monkeypatch, filename="recovery.sqlite3"):
     assert client.post("/api/v1/auth/register", json={
         "username": "recover_user", "email": "recover@example.com", "password": password,
     }).status_code == 201
+    from app import database
+    with database.connect() as db:
+        db.execute("UPDATE users SET email_verified = 1 WHERE email = ?", ("recover@example.com",))
     login = client.post("/api/v1/auth/login", json={
         "identity": "recover_user", "password": password,
     })
