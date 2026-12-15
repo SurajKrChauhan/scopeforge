@@ -11,9 +11,10 @@ from app.modules.web_inspection import InvalidTarget as InvalidWebTarget, inspec
 from app.modules.rdap_intelligence import InvalidDomain, lookup_domain_registration
 from app.modules.metadata_analysis import extract_website_metadata, inspect_uploaded_file
 from app.modules.email_domain_security import analyze_email_domain_security
+from app.modules.network_intelligence import check_dns_propagation, discover_passive_subdomains, inspect_certificate_expiry
 from app.middleware import RateLimitAuditMiddleware
 
-app=FastAPI(title="ScopeForge API",description="Ethical OSINT and reconnaissance toolkit API.",version="0.7.0")
+app=FastAPI(title="ScopeForge API",description="Ethical OSINT and reconnaissance toolkit API.",version="0.8.0")
 app.add_middleware(RateLimitAuditMiddleware, requests=60, window_seconds=60)
 STATIC_DIR=Path(__file__).parent/"static"
 app.mount("/static",StaticFiles(directory=STATIC_DIR),name="static")
@@ -127,6 +128,36 @@ async def file_metadata(file: UploadFile = File(...)):
 async def email_domain_security(domain: str, dkim_selector: str | None = None):
     try:
         return analyze_email_domain_security(domain, dkim_selector)
+    except InvalidTarget as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except LookupError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/network/dns-propagation/{domain}", tags=["Network Intelligence"])
+async def dns_propagation(domain: str):
+    try:
+        return await check_dns_propagation(domain)
+    except InvalidTarget as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except LookupError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/network/subdomains/{domain}", tags=["Network Intelligence"])
+async def passive_subdomains(domain: str):
+    try:
+        return await discover_passive_subdomains(domain)
+    except InvalidTarget as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except LookupError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/network/certificate-expiry/{hostname}", tags=["TLS Security"])
+async def certificate_expiry(hostname: str, warning_days: int = 30):
+    try:
+        return inspect_certificate_expiry(hostname, warning_days)
     except InvalidTarget as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except LookupError as exc:
