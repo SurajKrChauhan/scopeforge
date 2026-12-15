@@ -63,7 +63,7 @@ def inspect_uploaded_file(filename: str, content_type: str | None, data: bytes) 
     if len(data) > 5 * 1024 * 1024:
         raise ValueError("Files must be 5 MB or smaller.")
 
-    safe_name = PurePath(filename or "uploaded-file").name
+    safe_name = PurePath((filename or "uploaded-file").replace("\\", "/")).name
     signature = "unknown"
     if data.startswith(b"\x89PNG\r\n\x1a\n"):
         signature = "PNG image"
