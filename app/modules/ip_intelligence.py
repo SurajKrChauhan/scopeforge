@@ -1,9 +1,7 @@
 """Public IP intelligence lookup with strict address validation."""
-
 from ipaddress import ip_address
-from typing import Any
 
-import httpx
+from app.providers.ipwhois import IPWhoIsProvider
 
 
 class InvalidIPAddress(ValueError):
@@ -23,32 +21,10 @@ def validate_public_ip(value: str):
     return address
 
 
-async def lookup_public_ip(value: str) -> dict[str, Any]:
-    """Look up a public IP address using the ipwho.is API."""
+_ipwhois_provider = IPWhoIsProvider()
+
+
+async def lookup_public_ip(value: str) -> dict:
+    """Look up a validated public IP through the configured provider adapter."""
     address = validate_public_ip(value)
-    url = f"https://ipwho.is/{address.compressed}"
-
-    async with httpx.AsyncClient(timeout=10.0, follow_redirects=False) as client:
-        response = await client.get(url, headers={"Accept": "application/json"})
-        response.raise_for_status()
-        payload = response.json()
-
-    if not payload.get("success", False):
-        message = payload.get("message") or "The lookup provider could not resolve this IP."
-        raise LookupError(message)
-
-    connection = payload.get("connection") or {}
-
-    return {
-        "ip": payload.get("ip"),
-        "type": payload.get("type"),
-        "continent": payload.get("continent"),
-        "country": payload.get("country"),
-        "region": payload.get("region"),
-        "city": payload.get("city"),
-        "latitude": payload.get("latitude"),
-        "longitude": payload.get("longitude"),
-        "isp": connection.get("isp"),
-        "organization": connection.get("org"),
-        "domain": connection.get("domain"),
-    }
+    return await _ipwhois_provider.lookup(address.compressed)
