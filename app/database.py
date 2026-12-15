@@ -181,6 +181,51 @@ def change_password(user_id: int, current_password: str, new_password: str) -> b
     return True
 
 
+def list_sessions(user_id: int, current_token: str) -> list[dict]:
+    """Return active session metadata without exposing token hashes or secrets."""
+    current_hash = hashlib.sha256(current_token.encode()).hexdigest()
+    now = _utc_now().isoformat()
+    with connect() as db:
+        rows = db.execute(
+            """SELECT id, created_at, expires_at, token_hash
+               FROM sessions
+               WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ?
+               ORDER BY created_at DESC, id DESC""",
+            (user_id, now),
+        ).fetchall()
+    return [
+        {"id": row["id"], "created_at": row["created_at"],
+         "expires_at": row["expires_at"],
+         "is_current": hmac.compare_digest(row["token_hash"], current_hash)}
+        for row in rows
+    ]
+
+
+def revoke_session_by_id(user_id: int, session_id: int) -> bool:
+    """Revoke one session only when it belongs to the requesting account."""
+    now = _utc_now().isoformat()
+    with connect() as db:
+        cursor = db.execute(
+            """UPDATE sessions SET revoked_at = ?
+               WHERE id = ? AND user_id = ? AND revoked_at IS NULL AND expires_at > ?""",
+            (now, session_id, user_id, now),
+        )
+    return cursor.rowcount > 0
+
+
+def revoke_other_sessions(user_id: int, current_token: str) -> int:
+    """Revoke every active session except the bearer token used for this request."""
+    current_hash = hashlib.sha256(current_token.encode()).hexdigest()
+    now = _utc_now().isoformat()
+    with connect() as db:
+        cursor = db.execute(
+            """UPDATE sessions SET revoked_at = ?
+               WHERE user_id = ? AND token_hash != ? AND revoked_at IS NULL AND expires_at > ?""",
+            (now, user_id, current_hash, now),
+        )
+    return cursor.rowcount
+
+
 def add_activity(user_id: int, tool: str, status: str) -> dict:
     """Persist only a tool label and outcome; never store submitted targets or results."""
     allowed_status = {"success", "error"}
