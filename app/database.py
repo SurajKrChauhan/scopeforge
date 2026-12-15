@@ -12,6 +12,7 @@ USERNAME_RE = re.compile(r"^[a-zA-Z0-9_.-]{3,32}$")
 EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 SESSION_DAYS = 7
 PASSWORD_RESET_MINUTES = 30
+EMAIL_VERIFICATION_HOURS = 24
 SCRYPT_N = 2**14
 
 
@@ -41,6 +42,16 @@ def initialize_database() -> None:
                 password_hash TEXT NOT NULL,
                 created_at TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS email_verification_tokens (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                token_hash TEXT NOT NULL UNIQUE,
+                created_at TEXT NOT NULL,
+                expires_at TEXT NOT NULL,
+                used_at TEXT
+            );
+            CREATE INDEX IF NOT EXISTS idx_email_verification_user
+                ON email_verification_tokens(user_id, expires_at);
             CREATE TABLE IF NOT EXISTS sessions (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -72,6 +83,10 @@ def initialize_database() -> None:
                 ON activity_history(user_id, created_at DESC);
             """
         )
+        columns = {row["name"] for row in db.execute("PRAGMA table_info(users)")}
+        if "email_verified" not in columns:
+            # Existing accounts are grandfathered in; only newly registered users must verify.
+            db.execute("ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 1")
 
 
 def _utc_now() -> datetime:
@@ -112,13 +127,13 @@ def create_user(username: str, email: str, password: str) -> dict:
     try:
         with connect() as db:
             cursor = db.execute(
-                "INSERT INTO users(username,email,password_hash,created_at) VALUES(?,?,?,?)",
+                "INSERT INTO users(username,email,password_hash,created_at,email_verified) VALUES(?,?,?,?,0)",
                 (username, email, _hash_password(password), now),
             )
             user_id = cursor.lastrowid
     except sqlite3.IntegrityError as exc:
         raise ValueError("That username or email is already registered.") from exc
-    return {"id": user_id, "username": username, "email": email, "created_at": now}
+    return {"id": user_id, "username": username, "email": email, "created_at": now, "email_verified": False}
 
 
 def authenticate_user(identity: str, password: str) -> dict | None:
@@ -129,7 +144,8 @@ def authenticate_user(identity: str, password: str) -> dict | None:
         ).fetchone()
     if not row or not _verify_password(password, row["password_hash"]):
         return None
-    return {"id": row["id"], "username": row["username"], "email": row["email"]}
+    return {"id": row["id"], "username": row["username"], "email": row["email"],
+            "email_verified": bool(row["email_verified"])}
 
 
 def create_session(user_id: int) -> dict:
@@ -345,6 +361,68 @@ def consume_password_reset(token: str, new_password: str) -> bool:
         )
         db.execute(
             "UPDATE password_reset_tokens SET used_at = ? WHERE user_id = ? AND used_at IS NULL",
+            (now, row["user_id"]),
+        )
+    return True
+
+
+def create_email_verification(user_id: int) -> tuple[str, str] | None:
+    """Issue a fresh 24-hour verification token for an unverified account."""
+    raw_token = secrets.token_urlsafe(32)
+    token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
+    now = _utc_now()
+    expires = now + timedelta(hours=EMAIL_VERIFICATION_HOURS)
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        user = db.execute(
+            "SELECT email, email_verified FROM users WHERE id = ?", (user_id,)
+        ).fetchone()
+        if not user or user["email_verified"]:
+            return None
+        db.execute(
+            "UPDATE email_verification_tokens SET used_at = ? WHERE user_id = ? AND used_at IS NULL",
+            (now.isoformat(), user_id),
+        )
+        db.execute(
+            """INSERT INTO email_verification_tokens(user_id,token_hash,created_at,expires_at)
+               VALUES(?,?,?,?)""",
+            (user_id, token_hash, now.isoformat(), expires.isoformat()),
+        )
+    return user["email"], raw_token
+
+
+def create_email_verification_for_email(email: str) -> tuple[str, str] | None:
+    normalized = email.strip().lower()
+    if not normalized or len(normalized) > 254:
+        return None
+    with connect() as db:
+        user = db.execute(
+            "SELECT id FROM users WHERE email = ? COLLATE NOCASE", (normalized,)
+        ).fetchone()
+    return create_email_verification(user["id"]) if user else None
+
+
+def consume_email_verification(token: str) -> bool:
+    if not isinstance(token, str) or not token or len(token) > 512:
+        return False
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    now = _utc_now().isoformat()
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute(
+            """SELECT id,user_id FROM email_verification_tokens
+               WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?""",
+            (token_hash, now),
+        ).fetchone()
+        if not row:
+            return False
+        db.execute("UPDATE users SET email_verified = 1 WHERE id = ?", (row["user_id"],))
+        db.execute(
+            "UPDATE email_verification_tokens SET used_at = ? WHERE id = ? AND used_at IS NULL",
+            (now, row["id"]),
+        )
+        db.execute(
+            "UPDATE email_verification_tokens SET used_at = ? WHERE user_id = ? AND used_at IS NULL",
             (now, row["user_id"]),
         )
     return True
