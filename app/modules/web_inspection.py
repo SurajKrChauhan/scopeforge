@@ -1,16 +1,15 @@
 """Safe-by-default HTTPS inspection helpers for public websites."""
 from __future__ import annotations
 
-import ipaddress
-import socket
 from urllib.parse import urlsplit, urlunsplit
 from typing import Any
 
 import httpx
 
 from app.modules.domain_intelligence import InvalidTarget, validate_hostname
+from app.modules.safe_http import fetch_public_https
 
-USER_AGENT = "ScopeForge/0.3 (+https://github.com/SurajKrChauhan/scopeforge; public-site-inspection)"
+USER_AGENT = "ScopeForge/1.0 (+https://github.com/SurajKrChauhan/scopeforge; public-site-inspection)"
 
 
 def validate_public_https_url(value: str) -> str:
@@ -27,28 +26,19 @@ def validate_public_https_url(value: str) -> str:
             raise InvalidTarget("Only standard HTTPS port 443 is supported.")
         host = parsed.hostname or ""
         try:
-            address = ipaddress.ip_address(host)
-        except ValueError:
             host = validate_hostname(host)
-            try:
-                answers = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
-            except socket.gaierror as exc:
-                raise LookupError("The hostname could not be resolved.") from exc
-            addresses = {item[4][0].split("%", 1)[0] for item in answers}
-            if not addresses:
-                raise LookupError("The hostname has no address records.")
-            for item in addresses:
-                resolved = ipaddress.ip_address(item)
-                if resolved.is_multicast or not resolved.is_global:
-                    raise InvalidTarget("The hostname resolves to a private or non-global IP address.")
-            authority = host
-        else:
-            if address.is_multicast or not address.is_global:
+        except InvalidTarget:
+            import ipaddress
+            address = ipaddress.ip_address(host)
+            if address.is_multicast or not address.is_global or getattr(address, "ipv4_mapped", None) is not None:
                 raise InvalidTarget("Private and non-global IP addresses are not allowed.")
-            authority = f"[{address}]" if address.version == 6 else str(address)
-        # Rebuild authority from the normalized hostname/address, never preserve
-        # userinfo, an unusual port, or other attacker-controlled netloc syntax.
-        return urlunsplit(("https", authority, parsed.path or "/", parsed.query, ""))
+            host = f"[{address}]" if address.version == 6 else str(address)
+        else:
+            # Preflight rejects unsafe answers; fetch_public_https repeats this
+            # validation and pins the actual connection to that validated answer.
+            from app.modules.domain_intelligence import resolve_public_addresses
+            resolve_public_addresses(host, 443)
+        return urlunsplit(("https", host, parsed.path or "/", parsed.query, ""))
     except ValueError as exc:
         if isinstance(exc, InvalidTarget):
             raise
@@ -57,22 +47,18 @@ def validate_public_https_url(value: str) -> str:
 
 async def fetch_public_page(url: str) -> tuple[str, int, httpx.Headers]:
     safe_url = validate_public_https_url(url)
-    timeout = httpx.Timeout(7.0, connect=4.0)
-    async with httpx.AsyncClient(
-        timeout=timeout,
-        follow_redirects=False,
-        trust_env=False,
-        headers={"User-Agent": USER_AGENT, "Accept": "text/html,text/plain,*/*"},
-    ) as client:
-        try:
-            response = await client.get(safe_url)
-        except httpx.HTTPError as exc:
-            raise LookupError("The website could not be reached over HTTPS.") from exc
-    if 300 <= response.status_code < 400:
+    try:
+        body, status, headers, _connected_ip = await fetch_public_https(
+            safe_url,
+            headers={"User-Agent": USER_AGENT, "Accept": "text/html,text/plain,*/*"},
+            timeout=7.0,
+            max_bytes=1_000_000,
+        )
+    except (httpx.HTTPError, OSError) as exc:
+        raise LookupError("The website could not be reached over HTTPS.") from exc
+    if 300 <= status < 400:
         raise LookupError("The website redirected. Redirects are not followed; inspect the destination separately.")
-    if len(response.content) > 1_000_000:
-        raise LookupError("The response exceeded the 1 MB inspection limit.")
-    return response.text[:1_000_000], response.status_code, response.headers
+    return body.decode("utf-8", errors="replace"), status, headers
 
 
 def inspect_security_headers(headers: httpx.Headers) -> dict[str, Any]:
