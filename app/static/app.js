@@ -29,50 +29,67 @@ tools.dnsprop={title:"DNS Propagation Check",label:"Domain name",placeholder:"ex
 tools.subdomains={title:"Passive Subdomain Discovery",label:"Domain you own or are authorized to assess",placeholder:"example.com",run:v=>apiFetch("/api/v1/network/subdomains/"+encodeURIComponent(v))};
 tools.certexpiry={title:"TLS Certificate Expiry",label:"Public hostname",placeholder:"example.com",run:v=>apiFetch("/api/v1/network/certificate-expiry/"+encodeURIComponent(v))};
 let active="";
-const HISTORY_KEY="scopeforge.activity.v1";
-const HISTORY_PREF_KEY="scopeforge.activity.enabled.v1";
-const historyToggle=$("#history-enabled");
 const historyList=$("#history-list");
 const historyNote=$("#history-note");
-function readHistory(){
- try { const parsed=JSON.parse(localStorage.getItem(HISTORY_KEY)||"[]"); return Array.isArray(parsed)?parsed:[]; }
- catch { return []; }
-}
-function writeHistory(items){
- try { localStorage.setItem(HISTORY_KEY,JSON.stringify(items.slice(0,50))); return true; }
- catch { historyNote.textContent="Browser storage is unavailable. History could not be saved."; return false; }
+const clearHistoryButton=$("#clear-history");
+const refreshHistoryButton=$("#refresh-history");
+let serverHistory=[];
+function historyToken(){
+ try{return sessionStorage.getItem(ACCOUNT_TOKEN_KEY)||"";}catch{return "";}
 }
 function renderHistory(){
- const items=readHistory();
  historyList.replaceChildren();
- if(!items.length){const empty=document.createElement("p");empty.className="history-empty";empty.textContent="No saved activity yet.";historyList.append(empty);}
- for(const item of items){
+ if(!historyToken()){
+  historyNote.textContent="Sign in to view activity saved securely to your account.";
+  clearHistoryButton.disabled=true;
+  return;
+ }
+ if(!serverHistory.length){
+  const empty=document.createElement("p");empty.className="history-empty";empty.textContent="No account activity yet.";
+  historyList.append(empty);
+ }
+ for(const item of serverHistory){
   const row=document.createElement("div");row.className="history-row";
   const details=document.createElement("div");details.className="history-details";
   const title=document.createElement("strong");title.textContent=item.tool||"Unknown tool";
-  const meta=document.createElement("small");meta.textContent=new Date(item.at).toLocaleString()+" · "+(item.status==="success"?"Completed":"Failed");
+  const meta=document.createElement("small");meta.textContent=new Date(item.created_at).toLocaleString()+" · "+(item.status==="success"?"Completed":"Failed");
   details.append(title,meta);
-  const remove=document.createElement("button");remove.type="button";remove.className="history-delete";remove.textContent="Delete";remove.setAttribute("aria-label","Delete "+(item.tool||"")+" history entry");
-  remove.addEventListener("click",()=>{writeHistory(readHistory().filter(entry=>entry.id!==item.id));renderHistory();});
+  const remove=document.createElement("button");remove.type="button";remove.className="history-delete";remove.textContent="Delete";
+  remove.addEventListener("click",async()=>{
+   remove.disabled=true;
+   try{
+    const response=await apiFetch("/api/v1/history/"+encodeURIComponent(item.id),{method:"DELETE"});
+    if(!response.ok)throw new Error("Could not delete this history item.");
+    await loadHistory();
+   }catch(error){historyNote.textContent=error.message;remove.disabled=false;}
+  });
   row.append(details,remove);historyList.append(row);
  }
- $("#clear-history").disabled=!items.length;
+ clearHistoryButton.disabled=!serverHistory.length;
 }
-function recordActivity(status){
- if(!historyToggle.checked)return;
- const items=readHistory();
- items.unshift({id:Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8),tool:tools[active]?.title||active,status,at:new Date().toISOString()});
- writeHistory(items);renderHistory();
+async function loadHistory(){
+ if(!historyToken()){serverHistory=[];renderHistory();return;}
+ historyNote.textContent="Loading account activity…";
+ try{
+  const response=await apiFetch("/api/v1/history?limit=100");
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.detail||"Could not load account history.");
+  serverHistory=Array.isArray(data.items)?data.items:[];
+  historyNote.textContent="Showing the latest "+serverHistory.length+" saved tool activities. Only tool names, status and timestamps are stored.";
+  renderHistory();
+ }catch(error){serverHistory=[];renderHistory();historyNote.textContent=error.message;}
 }
-try { historyToggle.checked=localStorage.getItem(HISTORY_PREF_KEY)==="true"; }
-catch { historyToggle.disabled=true;historyNote.textContent="Browser storage is unavailable in this session."; }
-historyToggle.addEventListener("change",()=>{
- try {localStorage.setItem(HISTORY_PREF_KEY,String(historyToggle.checked));historyNote.textContent=historyToggle.checked?"History is on. Only tool name, status and timestamp are stored on this device.":"History is off. Existing entries remain until you delete them.";}
- catch {historyToggle.checked=false;historyNote.textContent="Could not save this preference in browser storage.";}
+clearHistoryButton.addEventListener("click",async()=>{
+ if(!historyToken()||!serverHistory.length)return;
+ clearHistoryButton.disabled=true;
+ try{
+  const response=await apiFetch("/api/v1/history",{method:"DELETE"});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.detail||"Could not clear account history.");
+  serverHistory=[];historyNote.textContent="Cleared "+data.deleted+" history entries.";renderHistory();
+ }catch(error){historyNote.textContent=error.message;clearHistoryButton.disabled=false;}
 });
-$("#clear-history").addEventListener("click",()=>{try{localStorage.removeItem(HISTORY_KEY);}catch{}renderHistory();});
-if(historyToggle.checked)historyNote.textContent="History is on. Only tool name, status and timestamp are stored on this device.";
-renderHistory();
+refreshHistoryButton.addEventListener("click",loadHistory);
 function saveReport(name, content, type) {
  const blob = new Blob([content], {type});
  const url = URL.createObjectURL(blob);
@@ -104,7 +121,7 @@ function addReportDownloads(data) {
 document.querySelectorAll("[data-tool]").forEach(b=>b.addEventListener("click",()=>openTool(b.dataset.tool)));
 function openTool(key){active=key;const t=tools[key];$("#tool-title").textContent=t.title;fields.replaceChildren();const label=document.createElement("label");label.htmlFor="tool-input";label.textContent=t.label;fields.append(label);let input=document.createElement(t.type==="textarea"?"textarea":"input");input.id="tool-input";input.required=true;if(t.type==="file"){input.type="file";input.accept="*/*";}else{input.placeholder=t.placeholder;if(t.type==="password")input.type="password";else if(t.type!=="textarea")input.type="text";input.autocomplete="off";if(t.type==="emailsec")input.setAttribute("aria-describedby","emailsec-help");}fields.append(input);if(t.type==="emailsec"){const hint=document.createElement("small");hint.id="emailsec-help";hint.className="field-hint";hint.textContent="Optional: add |selector after the domain to check one DKIM selector (example.com|default).";fields.append(hint);}result.replaceChildren();workspace.hidden=false;workspace.scrollIntoView({behavior:"smooth",block:"start"});input.focus()}
 $("#close-tool").addEventListener("click",()=>workspace.hidden=true);
-form.addEventListener("submit",async e=>{e.preventDefault();const input=$("#tool-input");const value=tools[active].type==="file"?input.files[0]:input.value.trim();if(!value)return;result.textContent="Running…";try{const response=await tools[active].run(value),data=await response.json();if(!response.ok)throw new Error(data.detail||"Request failed");result.replaceChildren();const pre=document.createElement("pre");pre.textContent=JSON.stringify(data,null,2);result.append(pre);addReportDownloads(data);recordActivity("success")}catch(err){result.replaceChildren();const p=document.createElement("p");p.className="error";p.textContent=err.message;result.append(p);recordActivity("error")}});
+form.addEventListener("submit",async e=>{e.preventDefault();const input=$("#tool-input");const value=tools[active].type==="file"?input.files[0]:input.value.trim();if(!value)return;result.textContent="Running…";try{const response=await tools[active].run(value),data=await response.json();if(!response.ok)throw new Error(data.detail||"Request failed");result.replaceChildren();const pre=document.createElement("pre");pre.textContent=JSON.stringify(data,null,2);result.append(pre);addReportDownloads(data);loadHistory()}catch(err){result.replaceChildren();const p=document.createElement("p");p.className="error";p.textContent=err.message;result.append(p);loadHistory()}});
 
 tools.domainreport={title:"Combined Domain Security Report",label:"Domain name",placeholder:"example.com",run:v=>apiFetch("/api/v1/report/domain/"+encodeURIComponent(v))};
 
@@ -140,6 +157,7 @@ accountForm.addEventListener("submit", async event => {
   setAccountToken(data.access_token);
   accountNote.textContent = "Signed in as " + data.user.username + ". You can now use the tools.";
   accountLogout.hidden = false;
+  await loadHistory();
   accountPassword.value = "";
  } catch (error) { accountNote.textContent = error.message; }
 });
@@ -161,6 +179,7 @@ document.querySelector("#register-account").addEventListener("click", async () =
   setAccountToken(data.access_token);
   accountNote.textContent = "Account created. Signed in as " + data.user.username + ".";
   accountLogout.hidden = false;
+  await loadHistory();
   accountPassword.value = "";
  } catch (error) { accountNote.textContent = error.message; }
 });
@@ -174,6 +193,7 @@ accountLogout.addEventListener("click", async () => {
   setAccountToken("");
   accountLogout.hidden = true;
   accountNote.textContent = "Signed out. Sign in again to use the tools.";
+  serverHistory=[];renderHistory();
  }
 });
 (async () => {
@@ -186,8 +206,10 @@ accountLogout.addEventListener("click", async () => {
   if (!response.ok) throw new Error("Session expired");
   accountNote.textContent = "Signed in as " + data.user.username + ".";
   accountLogout.hidden = false;
+  await loadHistory();
  } catch {
   setAccountToken("");
   accountNote.textContent = "Your previous session expired. Please sign in again.";
+  serverHistory=[];renderHistory();
  }
 })();
