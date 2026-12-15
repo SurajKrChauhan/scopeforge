@@ -252,3 +252,8 @@ The login endpoint allows up to five failed attempts from the same connecting IP
 ## Password changes and session revocation
 
 A signed-in user can call `POST /api/v1/auth/change-password` with the current and new password. New passwords must be 12–256 characters. On success, every active session for that account is revoked and a new cookie session is issued for the current browser. Legacy API clients can continue using bearer sessions. A wrong current password does not change the account or revoke sessions. This endpoint does not provide password recovery; users who have lost access still need a separately designed recovery process.
+
+
+## Modular public-data providers
+
+External public-data integrations use explicit adapters with bounded HTTPS requests, response validation, optional environment-based configuration and normalized output. The existing ipwho.is public IP lookup remains enabled by default for compatibility; set `SCOPEFORGE_PROVIDER_IPWHOIS_ENABLED=false` to disable it. New providers should be opt-in and disabled by default. See [provider integration documentation](docs/provider-integrations.md) for the adapter contract, safe implementation checklist and configuration rules.
