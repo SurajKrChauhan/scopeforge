@@ -2,6 +2,7 @@
 from ipaddress import ip_address
 
 from app.providers.ipwhois import IPWhoIsProvider
+from app.providers.registry import ProviderRegistry
 
 
 class InvalidIPAddress(ValueError):
@@ -21,10 +22,13 @@ def validate_public_ip(value: str):
     return address
 
 
-_ipwhois_provider = IPWhoIsProvider()
+# Explicit composition: providers are allowlisted here, never loaded from user input.
+provider_registry = ProviderRegistry()
+provider_registry.register(IPWhoIsProvider())
 
 
 async def lookup_public_ip(value: str) -> dict:
-    """Look up a validated public IP through the configured provider adapter."""
+    """Look up a validated public IP through the registered provider adapter."""
     address = validate_public_ip(value)
-    return await _ipwhois_provider.lookup(address.compressed)
+    provider = provider_registry.get("ipwhois")
+    return await provider.lookup(address.compressed)
