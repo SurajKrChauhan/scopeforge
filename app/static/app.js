@@ -186,6 +186,33 @@ async function accountRequest(path, payload) {
  return data;
 }
 
+
+const verificationEmail = document.querySelector("#verification-email");
+const resendVerificationButton = document.querySelector("#resend-verification");
+const verificationNote = document.querySelector("#verification-note");
+resendVerificationButton.addEventListener("click", async () => {
+ const email = verificationEmail.value.trim();
+ if (!email) { verificationNote.textContent = "Enter your account email address."; return; }
+ resendVerificationButton.disabled = true;
+ verificationNote.textContent = "Requesting verification email…";
+ try {
+  const data = await accountRequest("/api/v1/auth/email-verification/request", {email});
+  verificationNote.textContent = data.message;
+ } catch (error) { verificationNote.textContent = error.message; }
+ finally { resendVerificationButton.disabled = false; }
+});
+const verificationToken = new URLSearchParams(location.hash.slice(1)).get("verify_token") || "";
+if (verificationToken) {
+ verificationNote.textContent = "Verifying your email address…";
+ accountRequest("/api/v1/auth/email-verification/confirm", {token: verificationToken})
+  .then(data => {
+   verificationNote.textContent = data.message || "Email verified. You can sign in.";
+   history.replaceState(null, "", location.pathname + location.search);
+   accountNote.textContent = "Email verified successfully. Sign in with your account.";
+  })
+  .catch(error => { verificationNote.textContent = error.message; });
+}
+
 const forgotPasswordButton = document.querySelector("#forgot-password");
 const recoveryPanel = document.querySelector("#account-recovery");
 const recoveryEmail = document.querySelector("#recovery-email");
@@ -253,6 +280,7 @@ const registerButton = document.querySelector("#register-account");
 const registerFields = document.querySelector("#register-fields");
 const registerUsername = document.querySelector("#register-username");
 const registerEmail = document.querySelector("#register-email");
+
 registerButton.addEventListener("click", async () => {
  if (registerFields.hidden) {
   registerFields.hidden = false;
@@ -271,22 +299,16 @@ registerButton.addEventListener("click", async () => {
  accountNote.textContent = "Creating account…";
  registerButton.disabled = true;
  try {
-  await accountRequest("/api/v1/auth/register", {username, email, password});
-  accountIdentity.value = username;
-  const data = await accountRequest("/api/v1/auth/login", {identity: username, password});
-  setAccountToken(data.access_token);
-  accountNote.textContent = "Account created. Signed in as " + data.user.username + ".";
-  accountLogout.hidden = false;
-   passwordChangePanel.hidden = false;
+  const data = await accountRequest("/api/v1/auth/register", {username, email, password});
+  verificationEmail.value = email;
+  verificationNote.textContent = data.message || "Check your email to verify your account.";
+  accountNote.textContent = "Account created. Verify your email before signing in.";
   registerFields.hidden = true;
-  registerFields.reset?.();
   registerUsername.value = "";
   registerEmail.value = "";
   registerButton.textContent = "Create account";
-  await loadHistory();
-  sessionsPanel.hidden = false;
-  await loadSessions();
   accountPassword.value = "";
+  accountIdentity.value = username;
  } catch (error) {
   accountNote.textContent = error.message;
  } finally {
@@ -294,73 +316,3 @@ registerButton.addEventListener("click", async () => {
  }
 });
 
-
-changePasswordButton.addEventListener("click", async () => {
- const current_password = currentPasswordInput.value;
- const new_password = newPasswordInput.value;
- if (!current_password || !new_password) {
-  accountNote.textContent = "Enter both your current and new password.";
-  return;
- }
- let token = "";
- try { token = sessionStorage.getItem(ACCOUNT_TOKEN_KEY) || ""; } catch {}
- if (!token) {
-  accountNote.textContent = "Please sign in again before changing your password.";
-  return;
- }
- changePasswordButton.disabled = true;
- accountNote.textContent = "Updating password and signing out other sessions…";
- try {
-  const response = await fetch("/api/v1/auth/change-password", {
-   method: "POST",
-   headers: {"Content-Type":"application/json", "Authorization":"Bearer " + token},
-   body: JSON.stringify({current_password, new_password})
-  });
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.detail || "Password change failed.");
-  setAccountToken(data.access_token);
-  currentPasswordInput.value = "";
-  newPasswordInput.value = "";
-  accountNote.textContent = "Password updated. Other active sessions have been signed out.";
-  await loadSessions();
- } catch (error) {
-  accountNote.textContent = error.message;
- } finally {
-  changePasswordButton.disabled = false;
- }
-});
-
-accountLogout.addEventListener("click", async () => {
- let token = "";
- try { token = sessionStorage.getItem(ACCOUNT_TOKEN_KEY) || ""; } catch {}
- try {
-  if (token) await fetch("/api/v1/auth/logout", {method:"POST",headers:{Authorization:"Bearer "+token}});
- } finally {
-  setAccountToken("");
-  accountLogout.hidden = true;
-   passwordChangePanel.hidden = true;
-  sessionsPanel.hidden = true;
-  accountNote.textContent = "Signed out. Sign in again to use the tools.";
-  serverHistory=[];renderHistory();
- }
-});
-(async () => {
- let token = "";
- try { token = sessionStorage.getItem(ACCOUNT_TOKEN_KEY) || ""; } catch {}
- if (!token) return;
- try {
-  const response = await fetch("/api/v1/auth/me", {headers:{Authorization:"Bearer "+token}});
-  const data = await response.json();
-  if (!response.ok) throw new Error("Session expired");
-  accountNote.textContent = "Signed in as " + data.user.username + ".";
-  accountLogout.hidden = false;
-   passwordChangePanel.hidden = false;
-  sessionsPanel.hidden = false;
-  await loadHistory();
-  await loadSessions();
- } catch {
-  setAccountToken("");
-  accountNote.textContent = "Your previous session expired. Please sign in again.";
-  serverHistory=[];renderHistory();
- }
-})();
