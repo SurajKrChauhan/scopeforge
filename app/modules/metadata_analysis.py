@@ -65,15 +65,15 @@ def inspect_uploaded_file(filename: str, content_type: str | None, data: bytes) 
 
     safe_name = PurePath(filename or "uploaded-file").name
     signature = "unknown"
-    if data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
         signature = "PNG image"
-    elif data.startswith(b"\\xff\\xd8\\xff"):
+    elif data.startswith(b"\xff\xd8\xff"):
         signature = "JPEG image"
     elif data.startswith((b"GIF87a", b"GIF89a")):
         signature = "GIF image"
     elif data.startswith(b"%PDF-"):
         signature = "PDF document"
-    elif data.startswith(b"PK\\x03\\x04"):
+    elif data.startswith(b"PK\x03\x04"):
         signature = "ZIP-based file"
     elif data.startswith((b"\x00\x00\x01\x00", b"\x00\x00\x02\x00")):
         signature = "Windows icon/cursor"
