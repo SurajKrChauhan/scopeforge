@@ -65,15 +65,16 @@ async def register_account(payload: dict):
         recipient, raw_token = verification
         base_url = os.environ.get("SCOPEFORGE_PUBLIC_URL", "http://localhost:8000").strip().rstrip("/")
         parsed = urlsplit(base_url)
-        if parsed.scheme not in {"https", "http"} or not parsed.netloc or parsed.username or parsed.password:
-            raise HTTPException(status_code=503, detail="Email verification URL is not configured safely.")
-        if parsed.scheme != "https" and parsed.hostname not in {"localhost", "127.0.0.1"}:
-            raise HTTPException(status_code=503, detail="Public email verification requires an HTTPS URL.")
-        verify_url = base_url + "/#verify_token=" + quote(raw_token, safe="")
-        try:
-            send_email_verification(recipient, verify_url)
-        except EmailDeliveryError:
-            pass
+        safe_url = (
+            parsed.scheme == "https"
+            or (parsed.scheme == "http" and parsed.hostname in {"localhost", "127.0.0.1"})
+        )
+        if parsed.scheme in {"https", "http"} and parsed.netloc and not parsed.username and not parsed.password and safe_url:
+            verify_url = base_url + "/#verify_token=" + quote(raw_token, safe="")
+            try:
+                send_email_verification(recipient, verify_url)
+            except EmailDeliveryError:
+                pass
     return {"status": "verification_required",
             "user": {"username": user["username"], "email": user["email"]},
             "message": "Account created. If email delivery is configured, check your inbox for a verification link. You must verify before signing in."}
@@ -165,16 +166,17 @@ async def request_password_reset(payload: dict, request: Request):
         recipient, raw_token = reset
         base_url = os.environ.get("SCOPEFORGE_PUBLIC_URL", "http://localhost:8000").strip().rstrip("/")
         parsed = urlsplit(base_url)
-        if parsed.scheme not in {"https", "http"} or not parsed.netloc or parsed.username or parsed.password:
-            raise HTTPException(status_code=503, detail="Account recovery URL is not configured safely.")
-        if parsed.scheme != "https" and parsed.hostname not in {"localhost", "127.0.0.1"}:
-            raise HTTPException(status_code=503, detail="Public account recovery requires an HTTPS URL.")
-        reset_url = base_url + "/#reset_token=" + quote(raw_token, safe="")
-        try:
-            send_password_reset_email(recipient, reset_url)
-        except EmailDeliveryError:
-            # Keep the response generic to avoid exposing account existence.
-            pass
+        safe_url = (
+            parsed.scheme == "https"
+            or (parsed.scheme == "http" and parsed.hostname in {"localhost", "127.0.0.1"})
+        )
+        if parsed.scheme in {"https", "http"} and parsed.netloc and not parsed.username and not parsed.password and safe_url:
+            reset_url = base_url + "/#reset_token=" + quote(raw_token, safe="")
+            try:
+                send_password_reset_email(recipient, reset_url)
+            except EmailDeliveryError:
+                # Keep the response generic to avoid exposing account existence.
+                pass
     return {
         "status": "if_registered",
         "message": "If an account exists for that email and email delivery is configured, a reset link will be sent.",
