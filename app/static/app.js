@@ -161,6 +161,7 @@ accountForm.addEventListener("submit", async event => {
   setAccountToken(data.access_token);
   accountNote.textContent = "Signed in as " + data.user.username + ". You can now use the tools.";
   accountLogout.hidden = false;
+   passwordChangePanel.hidden = false;
   await loadHistory();
   accountPassword.value = "";
  } catch (error) { accountNote.textContent = error.message; }
@@ -193,6 +194,7 @@ registerButton.addEventListener("click", async () => {
   setAccountToken(data.access_token);
   accountNote.textContent = "Account created. Signed in as " + data.user.username + ".";
   accountLogout.hidden = false;
+   passwordChangePanel.hidden = false;
   registerFields.hidden = true;
   registerFields.reset?.();
   registerUsername.value = "";
@@ -250,6 +252,7 @@ accountLogout.addEventListener("click", async () => {
  } finally {
   setAccountToken("");
   accountLogout.hidden = true;
+   passwordChangePanel.hidden = true;
   accountNote.textContent = "Signed out. Sign in again to use the tools.";
   serverHistory=[];renderHistory();
  }
@@ -264,6 +267,7 @@ accountLogout.addEventListener("click", async () => {
   if (!response.ok) throw new Error("Session expired");
   accountNote.textContent = "Signed in as " + data.user.username + ".";
   accountLogout.hidden = false;
+   passwordChangePanel.hidden = false;
   await loadHistory();
  } catch {
   setAccountToken("");
