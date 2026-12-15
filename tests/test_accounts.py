@@ -251,3 +251,61 @@ def test_password_change_rejects_wrong_current_and_weak_new_password(tmp_path, m
     })
     assert weak.status_code == 400
     assert client.get("/api/v1/auth/me", headers=headers).status_code == 200
+
+
+def test_session_management_lists_current_and_revokes_owned_sessions(tmp_path, monkeypatch):
+    monkeypatch.setenv("SCOPEFORGE_DATABASE_PATH", str(tmp_path / "sessions.sqlite3"))
+    client = TestClient(app)
+    client.post("/api/v1/auth/register", json={
+        "username": "session_owner", "email": "sessions@example.com",
+        "password": "a-very-long-test-password-123",
+    })
+    first = client.post("/api/v1/auth/login", json={
+        "identity": "session_owner", "password": "a-very-long-test-password-123",
+    }).json()["access_token"]
+    second = client.post("/api/v1/auth/login", json={
+        "identity": "sessions@example.com", "password": "a-very-long-test-password-123",
+    }).json()["access_token"]
+    headers = {"Authorization": f"Bearer {first}"}
+
+    sessions = client.get("/api/v1/auth/sessions", headers=headers)
+    assert sessions.status_code == 200
+    items = sessions.json()["items"]
+    assert len(items) == 2
+    assert sum(item["is_current"] for item in items) == 1
+    assert all("token_hash" not in item for item in items)
+
+    second_item = next(item for item in items if not item["is_current"])
+    revoked = client.delete(f"/api/v1/auth/sessions/{second_item['id']}", headers=headers)
+    assert revoked.status_code == 200
+    assert client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {second}"}).status_code == 401
+    assert len(client.get("/api/v1/auth/sessions", headers=headers).json()["items"]) == 1
+
+
+def test_session_management_prevents_cross_account_revocation_and_revoke_others_keeps_current(tmp_path, monkeypatch):
+    monkeypatch.setenv("SCOPEFORGE_DATABASE_PATH", str(tmp_path / "session-ownership.sqlite3"))
+    client = TestClient(app)
+    password = "a-very-long-test-password-123"
+
+    def login(username, email):
+        client.post("/api/v1/auth/register", json={
+            "username": username, "email": email, "password": password,
+        })
+        return client.post("/api/v1/auth/login", json={
+            "identity": username, "password": password,
+        }).json()["access_token"]
+
+    token_a = login("session_user_a", "a-sessions@example.com")
+    token_a2 = login("session_user_a", "a-sessions@example.com")
+    token_b = login("session_user_b", "b-sessions@example.com")
+    headers_a = {"Authorization": f"Bearer {token_a}"}
+    headers_b = {"Authorization": f"Bearer {token_b}"}
+    foreign = client.get("/api/v1/auth/sessions", headers=headers_b).json()["items"][0]["id"]
+
+    assert client.delete(f"/api/v1/auth/sessions/{foreign}", headers=headers_a).status_code == 404
+    result = client.post("/api/v1/auth/sessions/revoke-others", headers=headers_a)
+    assert result.status_code == 200
+    assert result.json()["revoked"] == 1
+    assert client.get("/api/v1/auth/me", headers=headers_a).status_code == 200
+    assert client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token_a2}"}).status_code == 401
+    assert client.get("/api/v1/auth/me", headers=headers_b).status_code == 200
