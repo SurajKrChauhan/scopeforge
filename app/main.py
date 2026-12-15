@@ -15,8 +15,10 @@ from app.modules.network_intelligence import check_dns_propagation, discover_pas
 from app.modules.domain_security_report import build_domain_security_report
 from app.middleware import RateLimitAuditMiddleware, ApiTokenMiddleware
 from app import database
+from app.login_security import LoginAttemptLimiter
 
 app=FastAPI(title="ScopeForge API",description="Ethical OSINT and reconnaissance toolkit API.",version="0.9.0")
+login_limiter = LoginAttemptLimiter(attempts=5, window_seconds=900)
 app.add_middleware(ApiTokenMiddleware)
 app.add_middleware(RateLimitAuditMiddleware, requests=60, window_seconds=60)
 STATIC_DIR=Path(__file__).parent/"static"
@@ -54,18 +56,27 @@ async def register_account(payload: dict):
 
 
 @app.post("/api/v1/auth/login", tags=["Account"])
-async def login_account(payload: dict):
+async def login_account(payload: dict, request: Request):
     database.initialize_database()
+    client = request.client
+    client_key = client.host if client else "unknown"
+    retry_after = login_limiter.retry_after(client_key)
+    if retry_after:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many sign-in attempts. Please wait before trying again.",
+            headers={"Retry-After": str(retry_after)},
+        )
     identity = payload.get("identity", "")
     password = payload.get("password", "")
     if not isinstance(identity, str) or not isinstance(password, str):
         raise HTTPException(status_code=400, detail="Identity and password must be text.")
     user = database.authenticate_user(identity, password)
     if not user:
+        login_limiter.record_failure(client_key)
         raise HTTPException(status_code=401, detail="Invalid username/email or password.")
+    login_limiter.reset(client_key)
     return {"user": user, **database.create_session(user["id"])}
-
-
 @app.get("/api/v1/auth/me", tags=["Account"])
 async def current_account(authorization: str | None = Header(default=None)):
     database.initialize_database()
