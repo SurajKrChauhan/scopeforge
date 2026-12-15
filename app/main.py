@@ -3,6 +3,8 @@ from fastapi import FastAPI, HTTPException, UploadFile, File, Header, Request
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
+import os
+from urllib.parse import quote, urlsplit
 
 from app.modules.ip_intelligence import InvalidIPAddress, lookup_public_ip
 from app.modules.domain_intelligence import InvalidTarget, lookup_dns, reverse_dns, inspect_tls
@@ -16,9 +18,11 @@ from app.modules.domain_security_report import build_domain_security_report
 from app.middleware import RateLimitAuditMiddleware, ApiTokenMiddleware
 from app import database
 from app.login_security import LoginAttemptLimiter
+from app.email_delivery import EmailDeliveryError, send_password_reset_email
 
 app=FastAPI(title="ScopeForge API",description="Ethical OSINT and reconnaissance toolkit API.",version="0.9.0")
 login_limiter = LoginAttemptLimiter(attempts=5, window_seconds=900)
+password_reset_limiter = LoginAttemptLimiter(attempts=3, window_seconds=900)
 app.add_middleware(ApiTokenMiddleware)
 app.add_middleware(RateLimitAuditMiddleware, requests=60, window_seconds=60)
 STATIC_DIR=Path(__file__).parent/"static"
@@ -77,6 +81,60 @@ async def login_account(payload: dict, request: Request):
         raise HTTPException(status_code=401, detail="Invalid username/email or password.")
     login_limiter.reset(client_key)
     return {"user": user, **database.create_session(user["id"])}
+
+@app.post("/api/v1/auth/password-reset/request", tags=["Account Recovery"])
+async def request_password_reset(payload: dict, request: Request):
+    """Send a reset link without revealing whether an email address is registered."""
+    database.initialize_database()
+    client = request.client
+    client_key = client.host if client else "unknown"
+    retry_after = password_reset_limiter.retry_after(client_key)
+    if retry_after:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many recovery requests. Please wait before trying again.",
+            headers={"Retry-After": str(retry_after)},
+        )
+    email = payload.get("email", "")
+    if not isinstance(email, str):
+        raise HTTPException(status_code=400, detail="Email must be text.")
+    password_reset_limiter.record_failure(client_key)
+    reset = database.create_password_reset(email)
+    if reset:
+        recipient, raw_token = reset
+        base_url = os.environ.get("SCOPEFORGE_PUBLIC_URL", "http://localhost:8000").strip().rstrip("/")
+        parsed = urlsplit(base_url)
+        if parsed.scheme not in {"https", "http"} or not parsed.netloc or parsed.username or parsed.password:
+            raise HTTPException(status_code=503, detail="Account recovery URL is not configured safely.")
+        if parsed.scheme != "https" and parsed.hostname not in {"localhost", "127.0.0.1"}:
+            raise HTTPException(status_code=503, detail="Public account recovery requires an HTTPS URL.")
+        reset_url = base_url + "/?reset_token=" + quote(raw_token, safe="")
+        try:
+            send_password_reset_email(recipient, reset_url)
+        except EmailDeliveryError:
+            # Keep the response generic to avoid exposing account existence.
+            pass
+    return {
+        "status": "if_registered",
+        "message": "If an account exists for that email and email delivery is configured, a reset link will be sent.",
+    }
+
+
+@app.post("/api/v1/auth/password-reset/confirm", tags=["Account Recovery"])
+async def confirm_password_reset(payload: dict):
+    database.initialize_database()
+    token = payload.get("token", "")
+    new_password = payload.get("new_password", "")
+    if not isinstance(token, str) or not isinstance(new_password, str):
+        raise HTTPException(status_code=400, detail="Reset token and new password must be text.")
+    try:
+        completed = database.consume_password_reset(token, new_password)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if not completed:
+        raise HTTPException(status_code=400, detail="Reset link is invalid, expired or already used.")
+    return {"status": "password_reset", "message": "Password updated. Please sign in again."}
+
 @app.get("/api/v1/auth/me", tags=["Account"])
 async def current_account(authorization: str | None = Header(default=None)):
     database.initialize_database()
