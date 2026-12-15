@@ -75,7 +75,7 @@ async def register_account(payload: dict):
             pass
     return {"status": "verification_required",
             "user": {"username": user["username"], "email": user["email"]},
-            "message": "Account created. Check your email for a verification link before signing in."}
+            "message": "Account created. If email delivery is configured, check your inbox for a verification link. You must verify before signing in."}
 
 
 @app.post("/api/v1/auth/email-verification/request", tags=["Account Verification"])
