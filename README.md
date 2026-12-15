@@ -165,3 +165,16 @@ Apache License 2.0. See [LICENSE](LICENSE).
 Endpoint: `GET /api/v1/report/domain/{domain}`.
 
 The report combines SPF/DMARC/MX/CAA checks, a point-in-time verified TLS certificate expiry check, and A/AAAA/MX answer comparisons from two public DNS-over-HTTPS resolvers. Each section is independent: if one provider or check fails, available results are still returned and the summary marks the report as partial. The report is read-only and is not a penetration test or continuous monitor. Submitted domain names are sent to public DNS providers.
+
+
+### Account-protected tools and personal activity history
+
+Tool API routes now require a valid account bearer session. Register and sign in
+through the dashboard or the `/api/v1/auth/register` and `/api/v1/auth/login`
+endpoints. The optional `SCOPEFORGE_API_TOKEN` remains available for a server
+operator and does not represent a user account. Account activity history is
+stored in SQLite per user and can be read with `GET /api/v1/history`, deleted
+one item at a time with `DELETE /api/v1/history/{activity_id}`, or cleared with
+`DELETE /api/v1/history`. History stores only tool labels, outcome and
+timestamps; it never stores submitted IPs, domains, email content, uploaded
+files or analysis results. Each account is limited to the latest 1,000 entries.
