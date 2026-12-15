@@ -63,3 +63,9 @@
 #account-recovery button{border:1px solid var(--line);background:#1b2844;color:#e4e0ff;padding:10px 12px;border-radius:9px;font:600 11px Manrope;cursor:pointer}
 #recovery-note{color:var(--muted);line-height:1.5}
 @media(max-width:520px){#account-recovery{grid-template-columns:1fr}}
+
+#email-verification-panel{display:grid;grid-template-columns:1fr auto;gap:8px;margin:8px 0;padding:12px;border:1px solid var(--line);border-radius:10px;background:#0b1223}
+#email-verification-panel strong,#verification-note{grid-column:1/-1;font-size:12px}
+#email-verification-panel button{border:1px solid var(--line);background:#1b2844;color:#e4e0ff;padding:10px 12px;border-radius:9px;font:600 11px Manrope;cursor:pointer}
+#verification-note{color:var(--muted);line-height:1.5}
+@media(max-width:520px){#email-verification-panel{grid-template-columns:1fr}}
