@@ -28,7 +28,8 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] In-memory API rate limiting (60 requests per client per minute)\n- [x] Privacy-safe structured request audit events
 
 ## Later
-- [ ] Search history with retention and delete controls
+- [x] Opt-in browser-local activity history with individual delete and clear-all controls (metadata only; no query/result content)
+- [ ] SQLite-backed multi-user history (deferred until authentication and per-user isolation are designed)
 - [ ] Modular provider integrations with explicit opt-in
 - [ ] Container deployment and deployment guide
 - [ ] Accessibility and mobile UI improvements
