@@ -70,23 +70,29 @@ def test_non_api_routes_are_not_rate_limited():
     asyncio.run(scenario())
 
 
-def test_api_token_is_optional_for_local_development(monkeypatch):
+def test_tool_api_requires_account_session_without_operator_token(monkeypatch, tmp_path):
+    from app import database
     from app.middleware import ApiTokenMiddleware
 
     async def scenario():
         monkeypatch.delenv("SCOPEFORGE_API_TOKEN", raising=False)
+        monkeypatch.setenv("SCOPEFORGE_DATABASE_PATH", str(tmp_path / "middleware.sqlite3"))
+        database.initialize_database()
         middleware = ApiTokenMiddleware(_ok_app)
         response = await _request(middleware)
-        assert response[0]["status"] == 200
+        assert response[0]["status"] == 401
 
     asyncio.run(scenario())
 
 
-def test_api_token_rejects_missing_or_invalid_bearer(monkeypatch):
+def test_api_token_rejects_missing_or_invalid_bearer(monkeypatch, tmp_path):
     from app.middleware import ApiTokenMiddleware
 
     async def scenario():
         monkeypatch.setenv("SCOPEFORGE_API_TOKEN", "scopeforge-test-token-32-chars-minimum")
+        monkeypatch.setenv("SCOPEFORGE_DATABASE_PATH", str(tmp_path / "middleware.sqlite3"))
+        from app import database
+        database.initialize_database()
         middleware = ApiTokenMiddleware(_ok_app)
         missing = await _request(middleware)
         invalid = await _request_with_headers(
@@ -99,12 +105,15 @@ def test_api_token_rejects_missing_or_invalid_bearer(monkeypatch):
     asyncio.run(scenario())
 
 
-def test_api_token_accepts_matching_bearer(monkeypatch):
+def test_api_token_accepts_matching_bearer(monkeypatch, tmp_path):
     from app.middleware import ApiTokenMiddleware
 
     async def scenario():
         token = "scopeforge-test-token-32-chars-minimum"
         monkeypatch.setenv("SCOPEFORGE_API_TOKEN", token)
+        monkeypatch.setenv("SCOPEFORGE_DATABASE_PATH", str(tmp_path / "middleware.sqlite3"))
+        from app import database
+        database.initialize_database()
         middleware = ApiTokenMiddleware(_ok_app)
         response = await _request_with_headers(
             middleware, [(b"authorization", ("Bearer " + token).encode())]
