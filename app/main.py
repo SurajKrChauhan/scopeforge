@@ -1,41 +1,62 @@
 """ScopeForge FastAPI application."""
-
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from pathlib import Path
 
-from app.modules.ip_intelligence import (
-    InvalidIPAddress,
-    lookup_public_ip,
-)
+from app.modules.ip_intelligence import InvalidIPAddress, lookup_public_ip
+from app.modules.domain_intelligence import InvalidTarget, lookup_dns, reverse_dns, inspect_tls
+from app.modules.local_analysis import analyze_password, parse_email_headers
 
-app = FastAPI(
-    title="ScopeForge API",
-    description="Ethical OSINT and reconnaissance toolkit API.",
-    version="0.1.0",
-)
+app=FastAPI(title="ScopeForge API",description="Ethical OSINT and reconnaissance toolkit API.",version="0.2.0")
+STATIC_DIR=Path(__file__).parent/"static"
+app.mount("/static",StaticFiles(directory=STATIC_DIR),name="static")
 
-
-@app.get("/", include_in_schema=False)
+@app.get("/",include_in_schema=False)
 async def root():
-    return RedirectResponse(url="/docs")
+    from fastapi.responses import FileResponse
+    return FileResponse(STATIC_DIR/"index.html")
 
-
-@app.get("/health", tags=["System"])
+@app.get("/health",tags=["System"])
 async def health():
-    return {"status": "ok", "project": "ScopeForge", "version": app.version}
+    return {"status":"ok","project":"ScopeForge","version":app.version}
 
+@app.get("/api/v1/ip/{address}",tags=["IP Intelligence"])
+async def ip_lookup(address:str):
+    try: return await lookup_public_ip(address)
+    except InvalidIPAddress as exc: raise HTTPException(status_code=400,detail=str(exc)) from exc
+    except LookupError as exc: raise HTTPException(status_code=502,detail=str(exc)) from exc
+    except Exception as exc: raise HTTPException(status_code=502,detail="The IP lookup provider is currently unavailable.") from exc
 
-@app.get("/api/v1/ip/{address}", tags=["IP Intelligence"])
-async def ip_lookup(address: str):
-    """Look up a globally routable public IP address."""
+@app.get("/api/v1/dns/{hostname}",tags=["Domain Intelligence"])
+async def dns_lookup(hostname:str):
+    try: return lookup_dns(hostname)
+    except InvalidTarget as exc: raise HTTPException(status_code=400,detail=str(exc)) from exc
+    except Exception as exc: raise HTTPException(status_code=502,detail="DNS lookup failed.") from exc
+
+@app.get("/api/v1/reverse-dns/{address}",tags=["Network Intelligence"])
+async def reverse_dns_lookup(address:str):
+    try: return reverse_dns(address)
+    except InvalidTarget as exc: raise HTTPException(status_code=400,detail=str(exc)) from exc
+
+@app.get("/api/v1/tls/{hostname}",tags=["TLS Security"])
+async def tls_lookup(hostname:str):
+    try: return inspect_tls(hostname)
+    except InvalidTarget as exc: raise HTTPException(status_code=400,detail=str(exc)) from exc
+    except LookupError as exc: raise HTTPException(status_code=502,detail=str(exc)) from exc
+
+@app.post("/api/v1/analyze/password",tags=["Local Analysis"])
+async def password_analysis(payload:dict):
     try:
-        return await lookup_public_ip(address)
-    except InvalidIPAddress as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except LookupError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
-    except Exception as exc:
-        raise HTTPException(
-            status_code=502,
-            detail="The IP lookup provider is currently unavailable.",
-        ) from exc
+        password=payload.get("password","")
+        if not isinstance(password,str): raise ValueError("Password must be text.")
+        return analyze_password(password)
+    except ValueError as exc: raise HTTPException(status_code=400,detail=str(exc)) from exc
+
+@app.post("/api/v1/analyze/email-headers",tags=["Email Analysis"])
+async def email_header_analysis(payload:dict):
+    try:
+        headers=payload.get("headers","")
+        if not isinstance(headers,str): raise ValueError("Headers must be text.")
+        return parse_email_headers(headers)
+    except ValueError as exc: raise HTTPException(status_code=400,detail=str(exc)) from exc
