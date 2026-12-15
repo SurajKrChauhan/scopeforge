@@ -3,9 +3,11 @@ services:
     build: .
     container_name: scopeforge
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
       SCOPEFORGE_API_TOKEN: ${SCOPEFORGE_API_TOKEN:-}
+      SCOPEFORGE_CORS_ORIGINS: ${SCOPEFORGE_CORS_ORIGINS:-}
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
       SCOPEFORGE_DATABASE_PATH: /app/data/scopeforge.db
       SCOPEFORGE_PUBLIC_URL: ${SCOPEFORGE_PUBLIC_URL:-http://localhost:8000}
       SCOPEFORGE_SMTP_HOST: ${SCOPEFORGE_SMTP_HOST:-}
