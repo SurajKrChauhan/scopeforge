@@ -36,7 +36,10 @@ A feature is complete only after implementation, automated tests, and documentat
 
 ## Later
 - [x] Opt-in browser-local activity history with individual delete and clear-all controls (metadata only; no query/result content)
-- [ ] SQLite-backed multi-user history (deferred until authentication and per-user isolation are designed)
+- [x] SQLite account/session foundation with scrypt password hashing and hashed, expiring bearer sessions
+- [ ] Connect account sessions to tool APIs and enforce per-user authorization on every owned resource
+- [ ] SQLite-backed per-user activity history endpoints and retention controls
+- [ ] Email verification, password reset and account recovery
 - [ ] Modular provider integrations with explicit opt-in
 - [ ] Container deployment and deployment guide
 - [ ] Accessibility and mobile UI improvements
