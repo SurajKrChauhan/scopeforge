@@ -12,6 +12,77 @@ from urllib.parse import urlsplit
 logger = logging.getLogger("scopeforge.audit")
 
 
+class RequestSizeLimitMiddleware:
+    """Bound API request bodies before FastAPI parses JSON or multipart data.
+
+    Upload requests get a small allowance for multipart framing; the file
+    itself is separately capped at 5 MiB by the upload endpoint.
+    """
+
+    def __init__(self, app, json_limit: int = 1 * 1024 * 1024,
+                 upload_limit: int = 5 * 1024 * 1024 + 64 * 1024):
+        self.app = app
+        self.json_limit = json_limit
+        self.upload_limit = upload_limit
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or not scope.get("path", "").startswith("/api/"):
+            await self.app(scope, receive, send)
+            return
+
+        is_upload = scope.get("path") == "/api/v1/analyze/file-metadata"
+        limit = self.upload_limit if is_upload else self.json_limit
+        headers = dict(scope.get("headers", []))
+        try:
+            declared_length = int(headers.get(b"content-length", b"0") or b"0")
+        except (TypeError, ValueError):
+            declared_length = 0
+
+        async def reject():
+            body = b'{"detail":"Request body is too large."}'
+            await send({
+                "type": "http.response.start",
+                "status": 413,
+                "headers": [
+                    (b"content-type", b"application/json"),
+                    (b"content-length", str(len(body)).encode("ascii")),
+                ],
+            })
+            await send({"type": "http.response.body", "body": body})
+
+        if declared_length > limit:
+            await reject()
+            return
+
+        messages = []
+        total = 0
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            if message["type"] != "http.request":
+                continue
+            total += len(message.get("body", b""))
+            if total > limit:
+                await reject()
+                return
+            messages.append(message)
+            if not message.get("more_body", False):
+                break
+
+        index = 0
+
+        async def replay_body():
+            nonlocal index
+            if index < len(messages):
+                message = messages[index]
+                index += 1
+                return message
+            return {"type": "http.request", "body": b"", "more_body": False}
+
+        await self.app(scope, replay_body, send)
+
+
 class RateLimitAuditMiddleware:
     """Apply a per-client sliding-window limit to API routes.
 
