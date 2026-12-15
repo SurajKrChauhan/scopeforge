@@ -7,6 +7,50 @@ tls:{title:"TLS Certificate Inspector",label:"Domain name",placeholder:"example.
 password:{title:"Password Strength (local heuristic)",label:"Sample text to analyze",placeholder:"Do not enter a password you actively use",type:"password",run:v=>fetch("/api/v1/analyze/password",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:v})})},
 email:{title:"Email Header Parser (offline)",label:"Paste raw email headers",placeholder:"Received: from ...\\nAuthentication-Results: ...",type:"textarea",run:v=>fetch("/api/v1/analyze/email-headers",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({headers:v})})},headers:{title:"HTTP Security Headers",label:"Public HTTPS website URL",placeholder:"https://example.com",run:v=>fetch("/api/v1/web/security-headers?url="+encodeURIComponent(v))},robots:{title:"Robots.txt Inspector",label:"Public HTTPS website URL",placeholder:"https://example.com",run:v=>fetch("/api/v1/web/robots?url="+encodeURIComponent(v))},rdap:{title:"Domain Registration (RDAP)",label:"Domain name",placeholder:"example.com",run:v=>fetch("/api/v1/domain/registration/"+encodeURIComponent(v))},metadata:{title:"Website Metadata",label:"Public HTTPS website URL",placeholder:"https://example.com",run:v=>fetch("/api/v1/web/metadata?url="+encodeURIComponent(v))},file:{title:"Local File Metadata",label:"Choose a file (maximum 5 MB)",type:"file",run:v=>{const data=new FormData();data.append("file",v);return fetch("/api/v1/analyze/file-metadata",{method:"POST",body:data})}}};
 let active="";
+const HISTORY_KEY="scopeforge.activity.v1";
+const HISTORY_PREF_KEY="scopeforge.activity.enabled.v1";
+const historyToggle=$("#history-enabled");
+const historyList=$("#history-list");
+const historyNote=$("#history-note");
+function readHistory(){
+ try { const parsed=JSON.parse(localStorage.getItem(HISTORY_KEY)||"[]"); return Array.isArray(parsed)?parsed:[]; }
+ catch { return []; }
+}
+function writeHistory(items){
+ try { localStorage.setItem(HISTORY_KEY,JSON.stringify(items.slice(0,50))); return true; }
+ catch { historyNote.textContent="Browser storage is unavailable. History could not be saved."; return false; }
+}
+function renderHistory(){
+ const items=readHistory();
+ historyList.replaceChildren();
+ if(!items.length){const empty=document.createElement("p");empty.className="history-empty";empty.textContent="No saved activity yet.";historyList.append(empty);}
+ for(const item of items){
+  const row=document.createElement("div");row.className="history-row";
+  const details=document.createElement("div");details.className="history-details";
+  const title=document.createElement("strong");title.textContent=item.tool||"Unknown tool";
+  const meta=document.createElement("small");meta.textContent=new Date(item.at).toLocaleString()+" · "+(item.status==="success"?"Completed":"Failed");
+  details.append(title,meta);
+  const remove=document.createElement("button");remove.type="button";remove.className="history-delete";remove.textContent="Delete";remove.setAttribute("aria-label","Delete "+(item.tool||"")+" history entry");
+  remove.addEventListener("click",()=>{writeHistory(readHistory().filter(entry=>entry.id!==item.id));renderHistory();});
+  row.append(details,remove);historyList.append(row);
+ }
+ $("#clear-history").disabled=!items.length;
+}
+function recordActivity(status){
+ if(!historyToggle.checked)return;
+ const items=readHistory();
+ items.unshift({id:Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8),tool:tools[active]?.title||active,status,at:new Date().toISOString()});
+ writeHistory(items);renderHistory();
+}
+try { historyToggle.checked=localStorage.getItem(HISTORY_PREF_KEY)==="true"; }
+catch { historyToggle.disabled=true;historyNote.textContent="Browser storage is unavailable in this session."; }
+historyToggle.addEventListener("change",()=>{
+ try {localStorage.setItem(HISTORY_PREF_KEY,String(historyToggle.checked));historyNote.textContent=historyToggle.checked?"History is on. Only tool name, status and timestamp are stored on this device.":"History is off. Existing entries remain until you delete them.";}
+ catch {historyToggle.checked=false;historyNote.textContent="Could not save this preference in browser storage.";}
+});
+$("#clear-history").addEventListener("click",()=>{try{localStorage.removeItem(HISTORY_KEY);}catch{}renderHistory();});
+if(historyToggle.checked)historyNote.textContent="History is on. Only tool name, status and timestamp are stored on this device.";
+renderHistory();
 function saveReport(name, content, type) {
  const blob = new Blob([content], {type});
  const url = URL.createObjectURL(blob);
@@ -38,4 +82,4 @@ function addReportDownloads(data) {
 document.querySelectorAll("[data-tool]").forEach(b=>b.addEventListener("click",()=>openTool(b.dataset.tool)));
 function openTool(key){active=key;const t=tools[key];$("#tool-title").textContent=t.title;fields.replaceChildren();const label=document.createElement("label");label.htmlFor="tool-input";label.textContent=t.label;fields.append(label);let input=document.createElement(t.type==="textarea"?"textarea":"input");input.id="tool-input";input.required=true;if(t.type==="file"){input.type="file";input.accept="*/*";}else{input.placeholder=t.placeholder;if(t.type==="password")input.type="password";else if(t.type!=="textarea")input.type="text";input.autocomplete="off";}fields.append(input);result.replaceChildren();workspace.hidden=false;workspace.scrollIntoView({behavior:"smooth",block:"start"});input.focus()}
 $("#close-tool").addEventListener("click",()=>workspace.hidden=true);
-form.addEventListener("submit",async e=>{e.preventDefault();const input=$("#tool-input");const value=tools[active].type==="file"?input.files[0]:input.value.trim();if(!value)return;result.textContent="Running…";try{const response=await tools[active].run(value),data=await response.json();if(!response.ok)throw new Error(data.detail||"Request failed");result.replaceChildren();const pre=document.createElement("pre");pre.textContent=JSON.stringify(data,null,2);result.append(pre);addReportDownloads(data)}catch(err){result.replaceChildren();const p=document.createElement("p");p.className="error";p.textContent=err.message;result.append(p)}});
+form.addEventListener("submit",async e=>{e.preventDefault();const input=$("#tool-input");const value=tools[active].type==="file"?input.files[0]:input.value.trim();if(!value)return;result.textContent="Running…";try{const response=await tools[active].run(value),data=await response.json();if(!response.ok)throw new Error(data.detail||"Request failed");result.replaceChildren();const pre=document.createElement("pre");pre.textContent=JSON.stringify(data,null,2);result.append(pre);addReportDownloads(data);recordActivity("success")}catch(err){result.replaceChildren();const p=document.createElement("p");p.className="error";p.textContent=err.message;result.append(p);recordActivity("error")}});
