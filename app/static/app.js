@@ -7,7 +7,35 @@ tls:{title:"TLS Certificate Inspector",label:"Domain name",placeholder:"example.
 password:{title:"Password Strength (local heuristic)",label:"Sample text to analyze",placeholder:"Do not enter a password you actively use",type:"password",run:v=>fetch("/api/v1/analyze/password",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:v})})},
 email:{title:"Email Header Parser (offline)",label:"Paste raw email headers",placeholder:"Received: from ...\\nAuthentication-Results: ...",type:"textarea",run:v=>fetch("/api/v1/analyze/email-headers",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({headers:v})})},headers:{title:"HTTP Security Headers",label:"Public HTTPS website URL",placeholder:"https://example.com",run:v=>fetch("/api/v1/web/security-headers?url="+encodeURIComponent(v))},robots:{title:"Robots.txt Inspector",label:"Public HTTPS website URL",placeholder:"https://example.com",run:v=>fetch("/api/v1/web/robots?url="+encodeURIComponent(v))},rdap:{title:"Domain Registration (RDAP)",label:"Domain name",placeholder:"example.com",run:v=>fetch("/api/v1/domain/registration/"+encodeURIComponent(v))},metadata:{title:"Website Metadata",label:"Public HTTPS website URL",placeholder:"https://example.com",run:v=>fetch("/api/v1/web/metadata?url="+encodeURIComponent(v))},file:{title:"Local File Metadata",label:"Choose a file (maximum 5 MB)",type:"file",run:v=>{const data=new FormData();data.append("file",v);return fetch("/api/v1/analyze/file-metadata",{method:"POST",body:data})}}};
 let active="";
+function saveReport(name, content, type) {
+ const blob = new Blob([content], {type});
+ const url = URL.createObjectURL(blob);
+ const link = document.createElement("a");
+ link.href = url; link.download = name; link.click();
+ URL.revokeObjectURL(url);
+}
+function addReportDownloads(data) {
+ const box = document.createElement("div");
+ box.className = "report-actions";
+ const json = document.createElement("button");
+ json.type = "button"; json.textContent = "Download JSON";
+ json.addEventListener("click", () => saveReport("scopeforge-report.json", JSON.stringify({project:"ScopeForge", generated_at:new Date().toISOString(), tool:active, result:data}, null, 2), "application/json"));
+ const csv = document.createElement("button");
+ csv.type = "button"; csv.textContent = "Download CSV";
+ csv.addEventListener("click", () => {
+   const rows = [["field","value"]];
+   for (const [key, value] of Object.entries(data)) {
+     let cell = typeof value === "object" && value !== null ? JSON.stringify(value) : String(value ?? "");
+     if (/^[=+@\\-\\t\\r]/.test(cell)) cell = "'" + cell;
+     rows.push([key, cell]);
+   }
+   const content = rows.map(row => row.map(cell => '"' + String(cell).replace(/"/g,'""') + '"').join(",")).join("\\r\\n");
+   saveReport("scopeforge-report.csv", content, "text/csv;charset=utf-8");
+ });
+ box.append(json,csv); result.append(box);
+}
+
 document.querySelectorAll("[data-tool]").forEach(b=>b.addEventListener("click",()=>openTool(b.dataset.tool)));
 function openTool(key){active=key;const t=tools[key];$("#tool-title").textContent=t.title;fields.replaceChildren();const label=document.createElement("label");label.htmlFor="tool-input";label.textContent=t.label;fields.append(label);let input=document.createElement(t.type==="textarea"?"textarea":"input");input.id="tool-input";input.required=true;if(t.type==="file"){input.type="file";input.accept="*/*";}else{input.placeholder=t.placeholder;if(t.type==="password")input.type="password";else if(t.type!=="textarea")input.type="text";input.autocomplete="off";}fields.append(input);result.replaceChildren();workspace.hidden=false;workspace.scrollIntoView({behavior:"smooth",block:"start"});input.focus()}
 $("#close-tool").addEventListener("click",()=>workspace.hidden=true);
-form.addEventListener("submit",async e=>{e.preventDefault();const input=$("#tool-input");const value=tools[active].type==="file"?input.files[0]:input.value.trim();if(!value)return;result.textContent="Running…";try{const response=await tools[active].run(value),data=await response.json();if(!response.ok)throw new Error(data.detail||"Request failed");result.replaceChildren();const pre=document.createElement("pre");pre.textContent=JSON.stringify(data,null,2);result.append(pre)}catch(err){result.replaceChildren();const p=document.createElement("p");p.className="error";p.textContent=err.message;result.append(p)}});
+form.addEventListener("submit",async e=>{e.preventDefault();const input=$("#tool-input");const value=tools[active].type==="file"?input.files[0]:input.value.trim();if(!value)return;result.textContent="Running…";try{const response=await tools[active].run(value),data=await response.json();if(!response.ok)throw new Error(data.detail||"Request failed");result.replaceChildren();const pre=document.createElement("pre");pre.textContent=JSON.stringify(data,null,2);result.append(pre);addReportDownloads(data)}catch(err){result.replaceChildren();const p=document.createElement("p");p.className="error";p.textContent=err.message;result.append(p)}});
