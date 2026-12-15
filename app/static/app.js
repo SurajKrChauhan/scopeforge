@@ -185,6 +185,53 @@ async function accountRequest(path, payload) {
  if (!response.ok) throw new Error(data.detail || "Account request failed.");
  return data;
 }
+
+const forgotPasswordButton = document.querySelector("#forgot-password");
+const recoveryPanel = document.querySelector("#account-recovery");
+const recoveryEmail = document.querySelector("#recovery-email");
+const sendResetLinkButton = document.querySelector("#send-reset-link");
+const recoveryNewPassword = document.querySelector("#recovery-new-password");
+const confirmPasswordResetButton = document.querySelector("#confirm-password-reset");
+const recoveryNote = document.querySelector("#recovery-note");
+
+forgotPasswordButton.addEventListener("click", () => {
+ recoveryPanel.hidden = !recoveryPanel.hidden;
+ if (!recoveryPanel.hidden) recoveryEmail.focus();
+});
+sendResetLinkButton.addEventListener("click", async () => {
+ const email = recoveryEmail.value.trim();
+ if (!email) { recoveryNote.textContent = "Enter your registered email address."; return; }
+ sendResetLinkButton.disabled = true;
+ recoveryNote.textContent = "Requesting a reset link…";
+ try {
+  const data = await accountRequest("/api/v1/auth/password-reset/request", {email});
+  recoveryNote.textContent = data.message || "If the account exists, a reset link will be sent.";
+ } catch (error) { recoveryNote.textContent = error.message; }
+ finally { sendResetLinkButton.disabled = false; }
+});
+confirmPasswordResetButton.addEventListener("click", async () => {
+ const token = new URLSearchParams(location.hash.slice(1)).get("reset_token") || "";
+ const new_password = recoveryNewPassword.value;
+ if (!token) { recoveryNote.textContent = "Open the reset link from your email on this page first."; return; }
+ if (!new_password) { recoveryNote.textContent = "Enter a new password of at least 12 characters."; return; }
+ confirmPasswordResetButton.disabled = true;
+ recoveryNote.textContent = "Updating your password…";
+ try {
+  const data = await accountRequest("/api/v1/auth/password-reset/confirm", {token, new_password});
+  recoveryNote.textContent = data.message || "Password updated. Please sign in.";
+  recoveryNewPassword.value = "";
+  history.replaceState(null, "", location.pathname + location.search);
+  recoveryPanel.hidden = true;
+  accountNote.textContent = "Password reset complete. Sign in with your new password.";
+ } catch (error) { recoveryNote.textContent = error.message; }
+ finally { confirmPasswordResetButton.disabled = false; }
+});
+if (new URLSearchParams(location.hash.slice(1)).has("reset_token")) {
+ recoveryPanel.hidden = false;
+ recoveryNote.textContent = "Reset link detected. Choose a new password below.";
+ confirmPasswordResetButton.scrollIntoView({block:"nearest"});
+}
+
 accountForm.addEventListener("submit", async event => {
  event.preventDefault();
  accountNote.textContent = "Signing in…";
