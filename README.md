@@ -68,6 +68,12 @@ Open `http://127.0.0.1:8000`. Stop it with `docker compose down`.
 
 The supplied Compose service uses a read-only root filesystem, drops Linux capabilities, enables `no-new-privileges`, and provides a temporary `/tmp`. GitHub Actions checks that the Docker image builds; the Compose service has not yet been runtime-tested on every host. The optional API bearer token is a single-operator access gate, separate from user accounts. Tool APIs require account sessions by default; the operator token can be used for administration and automation. Keep the service on a trusted network until outbound network controls and account recovery features are implemented.
 
+## Browser and API security headers
+
+The application adds `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, a restrictive Content Security Policy, `Referrer-Policy`, `Permissions-Policy` and `Cross-Origin-Opener-Policy`. Authentication API responses use `Cache-Control: no-store` and `Pragma: no-cache`. HSTS is added only when the ASGI request is recognized as HTTPS; when TLS terminates at a reverse proxy, configure the proxy and trusted forwarded-protocol handling correctly, or set HSTS at the proxy. The CSP permits the Google Fonts stylesheet and font host used by the dashboard; inline scripts are not permitted. The stylesheet allows inline style attributes for current UI compatibility.
+
+These headers reduce browser attack surface but do not eliminate XSS, CSRF or deployment risks. Bearer tokens remain in browser `sessionStorage`, so a successful same-origin script injection could access them. Do not treat this as production-grade identity security until a full threat model, dependency review, proxy configuration and deployment test are complete.
+
 ## Optional API access token
 
 For a single-operator deployment, set a random `SCOPEFORGE_API_TOKEN` value of at least 32 characters in the server environment. Generate one with:
