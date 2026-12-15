@@ -109,11 +109,10 @@ class RateLimitAuditMiddleware:
 
 
 class ApiTokenMiddleware:
-    """Optionally protect API routes with a single-operator bearer token.
+    """Require an account session for tools, with an optional operator token.
 
-    When SCOPEFORGE_API_TOKEN is unset, local development remains open.
-    When configured, every /api/ request must provide the matching bearer
-    token. Token values are never logged or persisted by this middleware.
+    Registration and login are public entry points. Account bearer sessions
+    identify an owner; the optional operator token is deliberately not a user.
     """
 
     def __init__(self, app):
@@ -124,19 +123,29 @@ class ApiTokenMiddleware:
         if (
             scope["type"] != "http"
             or not path.startswith("/api/")
-            or path.startswith("/api/v1/auth/")
+            or path.startswith("/api/v1/auth/register")
+            or path.startswith("/api/v1/auth/login")
         ):
             await self.app(scope, receive, send)
             return
 
         import hmac
         import os
+        from app import database
 
-        expected = os.environ.get("SCOPEFORGE_API_TOKEN", "").strip()
-        if not expected:
+        headers = dict(scope.get("headers", []))
+        authorization = headers.get(b"authorization", b"").decode("latin-1")
+        scheme, _, supplied = authorization.partition(" ")
+        supplied = supplied.strip() if scheme.lower() == "bearer" else ""
+        user = database.get_user_for_token(supplied) if supplied else None
+
+        if user:
+            scope.setdefault("state", {})["user"] = user
             await self.app(scope, receive, send)
             return
-        if len(expected) < 32:
+
+        expected = os.environ.get("SCOPEFORGE_API_TOKEN", "").strip()
+        if expected and len(expected) < 32:
             body = b'{"detail":"Server API token configuration is invalid."}'
             await send({
                 "type": "http.response.start",
@@ -149,21 +158,19 @@ class ApiTokenMiddleware:
             await send({"type": "http.response.body", "body": body})
             return
 
-        headers = dict(scope.get("headers", []))
-        authorization = headers.get(b"authorization", b"").decode("latin-1")
-        scheme, _, supplied = authorization.partition(" ")
-        if scheme.lower() != "bearer" or not supplied or not hmac.compare_digest(supplied, expected):
-            body = b'{"detail":"A valid API bearer token is required."}'
-            await send({
-                "type": "http.response.start",
-                "status": 401,
-                "headers": [
-                    (b"content-type", b"application/json"),
-                    (b"content-length", str(len(body)).encode("ascii")),
-                    (b"www-authenticate", b"Bearer"),
-                ],
-            })
-            await send({"type": "http.response.body", "body": body})
+        if expected and supplied and hmac.compare_digest(supplied, expected):
+            scope.setdefault("state", {})["user"] = None
+            await self.app(scope, receive, send)
             return
 
-        await self.app(scope, receive, send)
+        body = b'{"detail":"A valid account session is required. Sign in to continue."}'
+        await send({
+            "type": "http.response.start",
+            "status": 401,
+            "headers": [
+                (b"content-type", b"application/json"),
+                (b"content-length", str(len(body)).encode("ascii")),
+                (b"www-authenticate", b"Bearer"),
+            ],
+        })
+        await send({"type": "http.response.body", "body": body})
