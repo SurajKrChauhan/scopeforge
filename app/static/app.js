@@ -11,8 +11,8 @@ function saveReport(name, content, type) {
  const blob = new Blob([content], {type});
  const url = URL.createObjectURL(blob);
  const link = document.createElement("a");
- link.href = url; link.download = name; link.click();
- URL.revokeObjectURL(url);
+ link.href = url; link.download = name; document.body.append(link); link.click(); link.remove();
+ setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 function addReportDownloads(data) {
  const box = document.createElement("div");
@@ -26,10 +26,10 @@ function addReportDownloads(data) {
    const rows = [["field","value"]];
    for (const [key, value] of Object.entries(data)) {
      let cell = typeof value === "object" && value !== null ? JSON.stringify(value) : String(value ?? "");
-     if (/^[=+@\\-\\t\\r]/.test(cell)) cell = "'" + cell;
+     if (/^[=+\-@\t\r]/.test(cell)) cell = "'" + cell;
      rows.push([key, cell]);
    }
-   const content = rows.map(row => row.map(cell => '"' + String(cell).replace(/"/g,'""') + '"').join(",")).join("\\r\\n");
+   const content = rows.map(row => row.map(cell => '"' + String(cell).replace(/"/g,'""') + '"').join(",")).join("\r\n");
    saveReport("scopeforge-report.csv", content, "text/csv;charset=utf-8");
  });
  box.append(json,csv); result.append(box);
