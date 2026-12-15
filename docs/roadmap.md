@@ -24,7 +24,7 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Normalize IDN hostnames before outbound hostname validation
 - [x] Pin TLS inspection to an already-validated resolved IP while retaining hostname SNI/certificate verification
 - [x] Disable RDAP redirects and cap RDAP response size
-- [ ] Pin web-inspection HTTP connections to validated DNS answers to fully close the DNS-rebinding gap before public exposure
+- [x] Pin web-inspection and RDAP HTTPS connections to validated DNS answers while preserving TLS hostname verification
 - [ ] Add explicit RDAP provider rate limiting and caching
 - [x] Domain registration lookup using RDAP with public-data caveats
 - [x] Basic uploaded-file metadata and SHA-256 analysis (5 MB cap; in-memory only)
