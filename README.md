@@ -97,7 +97,21 @@ Account API:
 - `POST /api/v1/auth/logout` with the same bearer header.
 - `POST /api/v1/auth/change-password` with `current_password` and `new_password`; successful changes revoke every existing session and return a fresh bearer token.
 
-This is an early account foundation, not yet a complete production identity system: email verification, password reset, CSRF/browser-cookie sessions, account recovery and roles are not implemented. Signed-in users can change their password after confirming the current password; all existing sessions are revoked and a fresh session token is returned to the current device. Login currently limits each connecting IP to five failed attempts per 15-minute window. The limiter is process-local, resets on restart and is not shared across workers or instances; use a trusted edge rate limiter before public deployment. Signed-in account sessions authorize tool APIs and private activity-history endpoints. Public self-registration is enabled; do not expose an unaudited instance to the public internet.
+This is an early account foundation, not yet a complete production identity system: email verification, CSRF/browser-cookie sessions and roles are not implemented. Password recovery is available when SMTP delivery is configured. Signed-in users can change their password after confirming the current password; all existing sessions are revoked and a fresh session token is returned to the current device. Login currently limits each connecting IP to five failed attempts per 15-minute window. The limiter is process-local, resets on restart and is not shared across workers or instances; use a trusted edge rate limiter before public deployment. Signed-in account sessions authorize tool APIs and private activity-history endpoints. Public self-registration is enabled; do not expose an unaudited instance to the public internet.
+
+## Account recovery
+
+- Password reset requests always return a generic response so the API does not disclose whether an email address is registered.
+- Reset links use cryptographically random tokens; only SHA-256 token hashes are stored in SQLite.
+- Tokens expire after 30 minutes, are single-use, and issuing a new link invalidates earlier outstanding links for that account.
+- A successful reset changes the password and revokes every active account session. The user must sign in again.
+- Reset tokens are placed in the URL fragment rather than the query string so browsers do not send them as ordinary request URLs or Referer values.
+- Configure `SCOPEFORGE_PUBLIC_URL` with the public HTTPS base URL and set `SCOPEFORGE_SMTP_HOST`, `SCOPEFORGE_SMTP_PORT`, `SCOPEFORGE_SMTP_USERNAME`, `SCOPEFORGE_SMTP_PASSWORD`, `SCOPEFORGE_EMAIL_FROM`, `SCOPEFORGE_SMTP_SSL` and `SCOPEFORGE_SMTP_STARTTLS` in the server environment. Never commit credentials.
+- SMTP is optional for local development. Without valid SMTP settings, recovery emails are not delivered; the generic request response does not mean an email was sent.
+- API endpoints: `POST /api/v1/auth/password-reset/request` with `email`, and `POST /api/v1/auth/password-reset/confirm` with `token` and `new_password`.
+- Recovery requests are limited to three per client address per 15-minute process-local window. This is not a substitute for shared edge rate limiting in a multi-worker/public deployment.
+
+Email verification at registration is still a separate future task; a reset link proves access to the email inbox only at the time of recovery and does not mark the account as email-verified.
 
 ## Account session management
 
