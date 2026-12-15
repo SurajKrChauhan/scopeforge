@@ -15,7 +15,7 @@ from app.modules.metadata_analysis import extract_website_metadata, inspect_uplo
 from app.modules.email_domain_security import analyze_email_domain_security
 from app.modules.network_intelligence import check_dns_propagation, discover_passive_subdomains, inspect_certificate_expiry
 from app.modules.domain_security_report import build_domain_security_report
-from app.middleware import RateLimitAuditMiddleware, ApiTokenMiddleware, SecurityHeadersMiddleware
+from app.middleware import RateLimitAuditMiddleware, ApiTokenMiddleware, SecurityHeadersMiddleware, RequestSizeLimitMiddleware
 from app import database
 from app.login_security import LoginAttemptLimiter
 from app.email_delivery import EmailDeliveryError, send_password_reset_email, send_email_verification
@@ -27,6 +27,7 @@ email_verification_limiter = LoginAttemptLimiter(attempts=3, window_seconds=900)
 app.add_middleware(ApiTokenMiddleware)
 app.add_middleware(RateLimitAuditMiddleware, requests=60, window_seconds=60)
 app.add_middleware(SecurityHeadersMiddleware)
+app.add_middleware(RequestSizeLimitMiddleware)
 STATIC_DIR=Path(__file__).parent/"static"
 app.mount("/static",StaticFiles(directory=STATIC_DIR),name="static")
 
@@ -354,8 +355,12 @@ async def website_metadata(url: str):
 
 @app.post("/api/v1/analyze/file-metadata", tags=["Local Analysis"])
 async def file_metadata(file: UploadFile = File(...)):
-    data = await file.read(5 * 1024 * 1024 + 1)
-    await file.close()
+    try:
+        data = await file.read(5 * 1024 * 1024 + 1)
+    finally:
+        await file.close()
+    if len(data) > 5 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Files must be 5 MB or smaller.")
     try:
         return inspect_uploaded_file(file.filename or "uploaded-file", file.content_type, data)
     except ValueError as exc:
