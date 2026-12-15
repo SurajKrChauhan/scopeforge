@@ -32,7 +32,7 @@ ScopeForge is an open-source, modular toolkit for ethical research, network inte
 | Optional API bearer token | Protects API routes with a single-operator token configured through the environment; no account system or multi-user isolation is provided. |
 | Request audit events | Logs request ID, method, status and duration without logging client IP, URL, query or request body. |
 
-The responsive dashboard is served at `/`; interactive API documentation is at `/docs`, and the health endpoint is `/health`.
+The responsive dashboard is served at `/`; interactive API documentation is at `/docs`, and the health endpoint is `/health`. Tool API routes require a signed-in account session (or the optional operator token when configured).
 
 ## Run locally
 
@@ -66,7 +66,7 @@ docker compose up --build
 
 Open `http://127.0.0.1:8000`. Stop it with `docker compose down`.
 
-The supplied Compose service uses a read-only root filesystem, drops Linux capabilities, enables `no-new-privileges`, and provides a temporary `/tmp`. GitHub Actions checks that the Docker image builds; the Compose service has not yet been runtime-tested on every host. The optional API bearer token is a single-operator access gate, not a user account system. Without `SCOPEFORGE_API_TOKEN`, API routes remain open for local development. Even with a token, keep the service on a trusted network until multi-user isolation and outbound network controls are implemented.
+The supplied Compose service uses a read-only root filesystem, drops Linux capabilities, enables `no-new-privileges`, and provides a temporary `/tmp`. GitHub Actions checks that the Docker image builds; the Compose service has not yet been runtime-tested on every host. The optional API bearer token is a single-operator access gate, separate from user accounts. Tool APIs require account sessions by default; the operator token can be used for administration and automation. Keep the service on a trusted network until outbound network controls and account recovery features are implemented.
 
 ## Optional API access token
 
@@ -96,7 +96,7 @@ Account API:
 - `GET /api/v1/auth/me` with `Authorization: Bearer <account-session-token>`.
 - `POST /api/v1/auth/logout` with the same bearer header.
 
-This is an early account foundation, not yet a complete production identity system: email verification, password reset, CSRF/browser-cookie sessions, account recovery, roles, and login-abuse controls beyond the general API rate limit are not implemented. Account session tokens currently authenticate the account endpoints; integration with every tool endpoint and user-owned history is the next phase. The existing optional server-wide `SCOPEFORGE_API_TOKEN` remains a separate gate for non-auth API routes when configured. Public self-registration is enabled; do not expose an unaudited instance to the public internet.
+This is an early account foundation, not yet a complete production identity system: email verification, password reset, CSRF/browser-cookie sessions, account recovery, roles, and dedicated login-abuse controls are not implemented. Signed-in account sessions authorize tool APIs and private activity-history endpoints. Public self-registration is enabled; do not expose an unaudited instance to the public internet.
 
 ## Run tests
 
@@ -116,13 +116,12 @@ The passive email-domain security endpoint checks SPF and DMARC TXT records, MX 
 
 Endpoint: `GET /api/v1/domain/email-security/{domain}?dkim_selector=selector` (the DKIM selector is optional).
 
-## Local activity history
+## Account activity history
 
-- Activity history is disabled by default and must be enabled by the user.
-- When enabled, only the tool name, success/failure status and timestamp are stored in that browser's local storage.
-- Search inputs, uploaded file contents and analysis results are never written to activity history.
-- Entries can be deleted individually or cleared together. Browser storage can be cleared through browser settings too.
-- History is device/browser-local; it is not synchronized across devices or users.
+- Activity history is saved to SQLite automatically for signed-in users.
+- Only the tool name, success/failure status and timestamp are stored; search inputs, uploaded file contents and analysis results are never saved.
+- Each account can view its own latest 100 entries in the dashboard, delete entries individually, or clear its history.
+- The server retains at most the latest 1,000 entries per account. History is scoped by account ID and is not visible to other users.
 
 ## API limits and audit privacy
 
