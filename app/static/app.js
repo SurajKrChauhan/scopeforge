@@ -199,7 +199,6 @@ accountForm.addEventListener("submit", async event => {
   sessionsPanel.hidden = false;
   await loadHistory();
   await loadSessions();
-  await loadSessions();
   accountPassword.value = "";
  } catch (error) { accountNote.textContent = error.message; }
 });
@@ -238,6 +237,8 @@ registerButton.addEventListener("click", async () => {
   registerEmail.value = "";
   registerButton.textContent = "Create account";
   await loadHistory();
+  sessionsPanel.hidden = false;
+  await loadSessions();
   accountPassword.value = "";
  } catch (error) {
   accountNote.textContent = error.message;
@@ -307,7 +308,9 @@ accountLogout.addEventListener("click", async () => {
   accountNote.textContent = "Signed in as " + data.user.username + ".";
   accountLogout.hidden = false;
    passwordChangePanel.hidden = false;
+  sessionsPanel.hidden = false;
   await loadHistory();
+  await loadSessions();
  } catch {
   setAccountToken("");
   accountNote.textContent = "Your previous session expired. Please sign in again.";
