@@ -1,5 +1,5 @@
 """ScopeForge FastAPI application."""
-from fastapi import FastAPI, HTTPException, UploadFile, File, Header
+from fastapi import FastAPI, HTTPException, UploadFile, File, Header, Request
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
@@ -227,3 +227,33 @@ async def domain_security_report(domain: str):
         return await build_domain_security_report(domain)
     except InvalidTarget as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+def _account_user(request: Request) -> dict:
+    user = getattr(request.state, "user", None)
+    if not user:
+        raise HTTPException(status_code=401, detail="Sign in with an account to access personal activity history.")
+    return user
+
+
+@app.get("/api/v1/history", tags=["Account"])
+async def get_account_history(request: Request, limit: int = 50):
+    database.initialize_database()
+    user = _account_user(request)
+    return {"items": database.list_activity(user["id"], limit)}
+
+
+@app.delete("/api/v1/history/{activity_id}", tags=["Account"])
+async def delete_account_history_item(activity_id: int, request: Request):
+    database.initialize_database()
+    user = _account_user(request)
+    if not database.delete_activity(user["id"], activity_id):
+        raise HTTPException(status_code=404, detail="Activity item not found.")
+    return {"deleted": True}
+
+
+@app.delete("/api/v1/history", tags=["Account"])
+async def clear_account_history(request: Request):
+    database.initialize_database()
+    user = _account_user(request)
+    return {"deleted": database.clear_activity(user["id"])}
