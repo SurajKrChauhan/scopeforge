@@ -1,34 +1,92 @@
 """Domain registration data via the public RDAP service.
 
-Redirects are deliberately disabled. The fixed rdap.org endpoint is fetched
-through the same DNS-pinned public HTTPS transport as website inspection.
+Redirects are disabled. Requests use the DNS-pinned HTTPS transport, a
+process-local provider throttle, and a bounded TTL cache.
 """
+import asyncio
+import copy
 import json
 import re
+import threading
+import time
+from collections import OrderedDict
 
 from app.modules.safe_http import fetch_public_https
 
 
 _DOMAIN_RE = re.compile(
-    r"^(?=.{1,253}$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$"
+    r"^(?=.{1,253}$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.)+[a-zA-Z]{2,63}$"
 )
+
+# Conservative process-local defaults. A shared edge limiter is still needed
+# when running multiple workers or replicas.
+RDAP_CACHE_TTL_SECONDS = 3600
+RDAP_CACHE_MAX_ENTRIES = 512
+RDAP_MIN_REQUEST_INTERVAL_SECONDS = 1.0
+
+_cache: OrderedDict[str, tuple[float, dict]] = OrderedDict()
+_state_lock = threading.Lock()
+_next_provider_request_at = 0.0
 
 
 class InvalidDomain(ValueError):
     """Raised when a domain name is not a valid lookup target."""
 
 
+def _get_cached(domain: str) -> dict | None:
+    now = time.monotonic()
+    with _state_lock:
+        entry = _cache.get(domain)
+        if entry is None:
+            return None
+        expires_at, value = entry
+        if expires_at <= now:
+            del _cache[domain]
+            return None
+        _cache.move_to_end(domain)
+        return copy.deepcopy(value)
+
+
+def _store_cached(domain: str, value: dict) -> None:
+    with _state_lock:
+        _cache[domain] = (time.monotonic() + RDAP_CACHE_TTL_SECONDS, copy.deepcopy(value))
+        _cache.move_to_end(domain)
+        while len(_cache) > RDAP_CACHE_MAX_ENTRIES:
+            _cache.popitem(last=False)
+
+
+async def _wait_for_provider_slot() -> None:
+    """Reserve a globally spaced request slot within this process."""
+    global _next_provider_request_at
+    with _state_lock:
+        now = time.monotonic()
+        wait_seconds = max(0.0, _next_provider_request_at - now)
+        _next_provider_request_at = max(now, _next_provider_request_at) + RDAP_MIN_REQUEST_INTERVAL_SECONDS
+    if wait_seconds:
+        await asyncio.sleep(wait_seconds)
+
+
 async def lookup_domain_registration(domain: str) -> dict:
-    """Return a compact subset of public RDAP registration information."""
+    """Return cached public RDAP data or make a throttled provider request."""
+    if not isinstance(domain, str):
+        raise InvalidDomain("Enter a valid public domain name, such as example.com.")
     domain = domain.strip().rstrip(".").lower()
     if not _DOMAIN_RE.fullmatch(domain):
         raise InvalidDomain("Enter a valid public domain name, such as example.com.")
 
+    cached = _get_cached(domain)
+    if cached is not None:
+        return cached
+
+    await _wait_for_provider_slot()
     url = "https://rdap.org/domain/" + domain
     try:
         body, status, _headers, _connected_ip = await fetch_public_https(
             url,
-            headers={"User-Agent": "ScopeForge/1.0 (+https://github.com/SurajKrChauhan/scopeforge)", "Accept": "application/rdap+json, application/json"},
+            headers={
+                "User-Agent": "ScopeForge/1.0 (+https://github.com/SurajKrChauhan/scopeforge)",
+                "Accept": "application/rdap+json, application/json",
+            },
             timeout=10.0,
             max_bytes=1_000_000,
         )
@@ -59,7 +117,7 @@ async def lookup_domain_registration(domain: str) -> dict:
         for item in payload.get("nameservers", [])
         if isinstance(item, dict) and item.get("ldhName")
     ]
-    return {
+    result = {
         "domain": payload.get("ldhName", domain),
         "handle": payload.get("handle"),
         "status": payload.get("status", []),
@@ -69,3 +127,5 @@ async def lookup_domain_registration(domain: str) -> dict:
         "rdap_source": "rdap.org",
         "notice": "Registration data is public, may be redacted, and can be incomplete or delayed.",
     }
+    _store_cached(domain, result)
+    return copy.deepcopy(result)
