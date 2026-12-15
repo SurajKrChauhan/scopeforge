@@ -80,6 +80,24 @@ The dashboard has an API token field. Paste the token supplied by the server adm
 
 For Docker Compose, export `SCOPEFORGE_API_TOKEN` in the shell before running `docker compose up --build`. If the variable is unset, the API remains in open local-development mode. Do not mistake this single shared token for per-user authentication: it does not provide accounts, roles, or user-specific data isolation.
 
+## SQLite accounts (foundation)
+
+ScopeForge now includes a SQLite account foundation with:
+- Username/email registration and basic input validation.
+- Password hashing with Python's scrypt; plaintext passwords are never stored.
+- Random bearer sessions stored only as SHA-256 token hashes, expiring after seven days.
+- Session profile lookup and logout/revocation.
+- Separate user IDs and foreign-key ownership columns prepared for user-scoped activity history.
+- Docker Compose named-volume persistence at `/app/data/scopeforge.db`.
+
+Account API:
+- `POST /api/v1/auth/register` with `username`, `email`, `password`.
+- `POST /api/v1/auth/login` with `identity` (username or email) and `password`.
+- `GET /api/v1/auth/me` with `Authorization: Bearer <account-session-token>`.
+- `POST /api/v1/auth/logout` with the same bearer header.
+
+This is an early account foundation, not yet a complete production identity system: email verification, password reset, CSRF/browser-cookie sessions, account recovery, roles, and login-abuse controls beyond the general API rate limit are not implemented. Account session tokens currently authenticate the account endpoints; integration with every tool endpoint and user-owned history is the next phase. The existing optional server-wide `SCOPEFORGE_API_TOKEN` remains a separate gate for non-auth API routes when configured. Public self-registration is enabled; do not expose an unaudited instance to the public internet.
+
 ## Run tests
 
 ```bash
