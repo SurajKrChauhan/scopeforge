@@ -96,6 +96,24 @@ async def logout_account(authorization: str | None = Header(default=None)):
     return {"status": "logged_out"}
 
 
+@app.post("/api/v1/auth/change-password", tags=["Account"])
+async def change_account_password(payload: dict, request: Request):
+    database.initialize_database()
+    user = _account_user(request)
+    current_password = payload.get("current_password", "")
+    new_password = payload.get("new_password", "")
+    if not isinstance(current_password, str) or not isinstance(new_password, str):
+        raise HTTPException(status_code=400, detail="Current and new passwords must be text.")
+    try:
+        changed = database.change_password(user["id"], current_password, new_password)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if not changed:
+        raise HTTPException(status_code=401, detail="Current password is incorrect.")
+    session = database.create_session(user["id"])
+    return {"status": "password_changed", **session}
+
+
 @app.get("/api/v1/ip/{address}",tags=["IP Intelligence"])
 async def ip_lookup(address:str):
     try: return await lookup_public_ip(address)
