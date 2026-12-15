@@ -158,3 +158,50 @@ def test_api_token_rejects_weak_server_configuration(monkeypatch):
 
     asyncio.run(scenario())
 
+
+
+
+def test_security_headers_and_auth_responses_are_not_cached():
+    from app.middleware import SecurityHeadersMiddleware
+
+    async def scenario():
+        middleware = SecurityHeadersMiddleware(_ok_app)
+        response = await _request(middleware, path="/api/v1/auth/login")
+        headers = dict(response[0]["headers"])
+        assert headers[b"x-content-type-options"] == b"nosniff"
+        assert headers[b"x-frame-options"] == b"DENY"
+        assert b"frame-ancestors 'none'" in headers[b"content-security-policy"]
+        assert headers[b"cache-control"] == b"no-store"
+        assert headers[b"pragma"] == b"no-cache"
+
+        public = await _request(middleware, path="/api/v1/ip/8.8.8.8")
+        public_headers = dict(public[0]["headers"])
+        assert b"cache-control" not in public_headers
+
+    asyncio.run(scenario())
+
+
+def test_security_headers_add_hsts_only_for_https():
+    from app.middleware import SecurityHeadersMiddleware
+
+    async def scenario():
+        middleware = SecurityHeadersMiddleware(_ok_app)
+        sent = []
+
+        async def receive():
+            return {"type": "http.request", "body": b"", "more_body": False}
+
+        async def send(message):
+            sent.append(message)
+
+        scope = {
+            "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1",
+            "method": "GET", "scheme": "https", "path": "/", "raw_path": b"/",
+            "query_string": b"", "headers": [], "client": ("203.0.113.10", 1234),
+            "server": ("example.test", 443),
+        }
+        await middleware(scope, receive, send)
+        headers = dict(sent[0]["headers"])
+        assert headers[b"strict-transport-security"] == b"max-age=31536000"
+
+    asyncio.run(scenario())
