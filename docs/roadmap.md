@@ -23,9 +23,9 @@ A feature is complete only after implementation, automated tests, and documentat
 - [ ] Add explicit RDAP provider rate limiting and caching
 - [x] Domain registration lookup using RDAP with public-data caveats
 - [x] Basic uploaded-file metadata and SHA-256 analysis (5 MB cap; in-memory only)
-- [ ] JSON and CSV report export
+- [x] Browser-based JSON and CSV report downloads
 - [x] Website metadata extraction for public HTTPS pages
-- [ ] API rate limiting and structured audit logging
+- [x] In-memory API rate limiting (60 requests per client per minute)\n- [x] Privacy-safe structured request audit events
 
 ## Later
 - [ ] Search history with retention and delete controls
