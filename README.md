@@ -16,6 +16,8 @@ ScopeForge is an open-source, modular toolkit for ethical research, network inte
 | TLS certificate | Inspects a domain's verified HTTPS certificate on port 443. |
 | Password strength | Local heuristic; password text is not sent to a third-party provider. |
 | Email header parser | Offline parsing of common headers, Received hops and Authentication-Results. |
+| HTTP security headers | Reviews common browser security headers on public HTTPS websites. |
+| Robots.txt inspector | Reads a public site's robots.txt and extracts declared sitemap URLs without crawling them. |
 
 The responsive dashboard is served at `/`; interactive API documentation is at `/docs`, and the health endpoint is `/health`.
 
@@ -48,6 +50,10 @@ pytest -q
 ```
 
 GitHub Actions runs the test suite on pushes and pull requests to `main`.
+
+## Web inspection safety note
+
+Web inspection accepts HTTPS URLs on standard port 443, rejects credentials and non-global IP destinations during DNS preflight, and does not follow redirects. DNS can change between preflight and connection (DNS rebinding); this is defense-in-depth, not a complete SSRF boundary. Run the service with outbound network restrictions or in an isolated environment if exposing it to untrusted users. Sitemap URLs are extracted but not fetched.
 
 ## Privacy and data sources
 
