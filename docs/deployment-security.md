@@ -1,0 +1,51 @@
+# ScopeForge deployment security checklist
+
+ScopeForge is still a security-hardened development project, not a production-certified identity or OSINT service. Complete this checklist and run a deployment-specific review before exposing an instance to the public internet.
+
+## Network boundary
+
+- Keep the application private behind a maintained reverse proxy or trusted ingress.
+- The supplied Compose example binds port 8000 to host loopback (127.0.0.1), so it is not directly exposed on every host interface. If the proxy runs in another container, use a private Docker network and do not publish the application port publicly.
+- Expose only HTTPS on the proxy. Redirect HTTP to HTTPS and enable HSTS at the TLS-terminating proxy after confirming the domain is HTTPS-only.
+- Configure the proxy's request-body limit (at least as strict as the application's 5 MiB upload cap plus multipart framing), header limits, connection limits, and request/read timeouts.
+- The proxy must remove client-supplied Forwarded and X-Forwarded-* headers and write its own trusted values. Never trust forwarded headers from arbitrary internet clients.
+
+## Uvicorn forwarded-header trust
+
+- Uvicorn proxy-header handling is enabled by default in the supplied launch command; its trust boundary is controlled by FORWARDED_ALLOW_IPS.
+- Set FORWARDED_ALLOW_IPS to the exact proxy IP or tightly scoped proxy CIDR. The example defaults to 127.0.0.1 for a host-local reverse proxy. Do not use * on a publicly reachable service.
+- If the proxy is a container, determine its stable private address/network and configure the narrowest possible trusted range. Do not copy the host-loopback example blindly into a different network topology.
+- Correct trusted HTTPS forwarding allows the application to recognize the original request scheme and issue Secure session cookies. Verify the browser receives Secure, HttpOnly, and SameSite=Strict on the session cookie in the deployed environment.
+
+## CORS
+
+- Same-origin dashboard deployments need no CORS configuration; leave SCOPEFORGE_CORS_ORIGINS empty.
+- For a separately hosted browser frontend, configure a comma-separated allowlist of exact origins, including scheme and optional port, e.g. https://app.example.com.
+- Wildcard origins, paths, credentials in origin URLs, and malformed values are rejected at startup. Credentials are enabled only with the explicit origin allowlist.
+- CORS is a browser policy, not authentication or authorization. Keep account sessions, CSRF validation, and API authentication enabled.
+
+## Secrets and account protection
+
+- Store API tokens, SMTP credentials and database credentials in deployment secrets/environment settings, never in Git.
+- Use a long random SCOPEFORGE_API_TOKEN if the optional operator token is enabled.
+- Use a public HTTPS SCOPEFORGE_PUBLIC_URL and test password-reset and email-verification delivery end-to-end.
+- Restrict database volume access and establish encrypted backups plus a tested restore process.
+- Disable public self-registration or place it behind an access policy before operating a public multi-user instance; role-based access control is not implemented.
+
+## Operational controls still required
+
+- Put shared rate limiting at the trusted edge. Application rate limits and login/recovery throttles are process-local and do not coordinate across workers or replicas.
+- Restrict outbound network access and continue SSRF/DNS-rebinding hardening before allowing untrusted users to submit URLs.
+- Pin and audit dependencies, scan container images, monitor security advisories, and rotate secrets on a documented schedule.
+- Add centralized alerting, log retention rules, incident response, privacy disclosures, and data-retention policies.
+- Run a threat model, penetration test, TLS configuration test, backup/restore test, and deployment-specific security review.
+
+## Smoke tests after deployment
+
+1. HTTP requests redirect to HTTPS; direct access to the application port from the public internet fails.
+2. The browser session cookie includes Secure, HttpOnly, and SameSite=Strict.
+3. A browser request from an unlisted origin receives no permissive CORS headers; a listed origin receives the exact Access-Control-Allow-Origin.
+4. Requests without a valid account session are rejected for protected tools.
+5. Cookie-authenticated unsafe requests without a valid CSRF token and same-origin Origin are rejected.
+6. Oversized API bodies and file uploads return HTTP 413.
+7. Confirm proxy and application logs contain no passwords, tokens, request bodies, submitted targets, or client IP addresses unless a documented lawful operational need requires them.
