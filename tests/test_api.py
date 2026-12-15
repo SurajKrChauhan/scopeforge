@@ -35,5 +35,5 @@ def test_domain_report_endpoint_returns_combined_report(monkeypatch):
 
 
 def test_domain_report_endpoint_rejects_invalid_domain():
-    response = client.get("/api/v1/report/domain/https%3A%2F%2Fexample.com")
+    response = client.get("/api/v1/report/domain/not_a_domain")
     assert response.status_code == 400
