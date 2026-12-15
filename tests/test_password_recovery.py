@@ -38,7 +38,7 @@ def test_password_reset_sends_one_time_link_and_revokes_old_sessions(tmp_path, m
     assert unknown.json() == response.json()
     assert len(sent) == 1
 
-    token = parse_qs(urlsplit(sent[0][1]).query)["reset_token"][0]
+    token = parse_qs(urlsplit(sent[0][1]).fragment)["reset_token"][0]
     new_password = "a-different-strong-password-789"
     completed = client.post("/api/v1/auth/password-reset/confirm", json={
         "token": token, "new_password": new_password,
@@ -69,7 +69,7 @@ def test_password_reset_rejects_expired_tokens_and_weak_passwords(tmp_path, monk
     assert client.post("/api/v1/auth/password-reset/request", json={
         "email": "recover@example.com",
     }).status_code == 200
-    token = parse_qs(urlsplit(sent[0]).query)["reset_token"][0]
+    token = parse_qs(urlsplit(sent[0]).fragment)["reset_token"][0]
 
     from app import database
     with database.connect() as db:
