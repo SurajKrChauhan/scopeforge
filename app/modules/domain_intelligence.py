@@ -47,7 +47,7 @@ def resolve_public_addresses(host: str, port: int = 443) -> list[str]:
             raise InvalidTarget("The hostname returned an invalid IP address.") from exc
         # is_global rejects loopback, private, link-local, multicast, reserved,
         # unspecified and IPv4-mapped non-global destinations.
-        if not address.is_global or getattr(address, "ipv4_mapped", None) is not None:
+        if address.is_multicast or not address.is_global or getattr(address, "ipv4_mapped", None) is not None:
             raise InvalidTarget("Targets resolving to private or non-global IP addresses are not allowed.")
     return addresses
 
