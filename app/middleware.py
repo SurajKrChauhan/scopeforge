@@ -211,3 +211,49 @@ class ApiTokenMiddleware:
             ],
         })
         await send({"type": "http.response.body", "body": body})
+
+
+class SecurityHeadersMiddleware:
+    """Apply browser security headers and prevent caching of authentication responses."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        path = scope.get("path", "")
+        is_auth_api = path.startswith("/api/v1/auth/")
+        headers_to_add = [
+            (b"x-content-type-options", b"nosniff"),
+            (b"x-frame-options", b"DENY"),
+            (b"referrer-policy", b"strict-origin-when-cross-origin"),
+            (b"permissions-policy", b"camera=(), microphone=(), geolocation=()"),
+            (b"cross-origin-opener-policy", b"same-origin"),
+            (b"content-security-policy",
+             b"default-src 'self'; base-uri 'self'; object-src 'none'; "
+             b"frame-ancestors 'none'; form-action 'self'; "
+             b"script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+             b"font-src 'self' https://fonts.gstatic.com data:; "
+             b"img-src 'self' data:; connect-src 'self'"),
+        ]
+        if is_auth_api:
+            headers_to_add.extend([
+                (b"cache-control", b"no-store"),
+                (b"pragma", b"no-cache"),
+            ])
+        if scope.get("scheme") == "https":
+            headers_to_add.append(
+                (b"strict-transport-security", b"max-age=31536000")
+            )
+
+        async def secure_send(message):
+            if message["type"] == "http.response.start":
+                existing = {key.lower() for key, _ in message.get("headers", [])}
+                additions = [(key, value) for key, value in headers_to_add if key not in existing]
+                message = {**message, "headers": list(message.get("headers", [])) + additions}
+            await send(message)
+
+        await self.app(scope, receive, secure_send)
