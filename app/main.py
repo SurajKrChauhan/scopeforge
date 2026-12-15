@@ -7,6 +7,7 @@ from pathlib import Path
 from app.modules.ip_intelligence import InvalidIPAddress, lookup_public_ip
 from app.modules.domain_intelligence import InvalidTarget, lookup_dns, reverse_dns, inspect_tls
 from app.modules.local_analysis import analyze_password, parse_email_headers
+from app.modules.web_inspection import InvalidTarget as InvalidWebTarget, inspect_security_headers, inspect_robots_sitemap, fetch_public_page
 
 app=FastAPI(title="ScopeForge API",description="Ethical OSINT and reconnaissance toolkit API.",version="0.2.0")
 STATIC_DIR=Path(__file__).parent/"static"
@@ -44,6 +45,28 @@ async def tls_lookup(hostname:str):
     try: return inspect_tls(hostname)
     except InvalidTarget as exc: raise HTTPException(status_code=400,detail=str(exc)) from exc
     except LookupError as exc: raise HTTPException(status_code=502,detail=str(exc)) from exc
+
+
+@app.get("/api/v1/web/security-headers",tags=["Web Inspection"])
+async def security_headers(url: str):
+    try:
+        _, status, headers = await fetch_public_page(url)
+        result = inspect_security_headers(headers)
+        result.update({"url": url, "http_status": status})
+        return result
+    except InvalidWebTarget as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except LookupError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+@app.get("/api/v1/web/robots",tags=["Web Inspection"])
+async def robots_inspection(url: str):
+    try:
+        return await inspect_robots_sitemap(url)
+    except InvalidWebTarget as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except LookupError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 @app.post("/api/v1/analyze/password",tags=["Local Analysis"])
 async def password_analysis(payload:dict):
