@@ -161,17 +161,29 @@ accountForm.addEventListener("submit", async event => {
   accountPassword.value = "";
  } catch (error) { accountNote.textContent = error.message; }
 });
-document.querySelector("#register-account").addEventListener("click", async () => {
- const identity = accountIdentity.value.trim();
- const password = accountPassword.value;
- if (!identity || !password) {
-  accountNote.textContent = "Enter a username and a password first; email is also required to register.";
+const registerButton = document.querySelector("#register-account");
+const registerFields = document.querySelector("#register-fields");
+const registerUsername = document.querySelector("#register-username");
+const registerEmail = document.querySelector("#register-email");
+registerButton.addEventListener("click", async () => {
+ if (registerFields.hidden) {
+  registerFields.hidden = false;
+  registerUsername.required = true;
+  registerEmail.required = true;
+  registerButton.textContent = "Submit registration";
+  accountNote.textContent = "Choose a username and enter your email address to create an account.";
+  registerUsername.focus();
   return;
  }
- const email = window.prompt("Enter your email address for account registration:");
- const username = window.prompt("Choose a username (3–32 letters, numbers, dot, underscore or hyphen):");
- if (!email || !username) return;
+ const username = registerUsername.value.trim();
+ const email = registerEmail.value.trim();
+ const password = accountPassword.value;
+ if (!username || !email || !password) {
+  accountNote.textContent = "Enter username, email and a password of at least 12 characters.";
+  return;
+ }
  accountNote.textContent = "Creating account…";
+ registerButton.disabled = true;
  try {
   await accountRequest("/api/v1/auth/register", {username, email, password});
   accountIdentity.value = username;
@@ -179,9 +191,20 @@ document.querySelector("#register-account").addEventListener("click", async () =
   setAccountToken(data.access_token);
   accountNote.textContent = "Account created. Signed in as " + data.user.username + ".";
   accountLogout.hidden = false;
+  registerFields.hidden = true;
+  registerFields.reset?.();
+  registerUsername.value = "";
+  registerEmail.value = "";
+  registerButton.textContent = "Create account";
+  registerUsername.required = false;
+  registerEmail.required = false;
   await loadHistory();
   accountPassword.value = "";
- } catch (error) { accountNote.textContent = error.message; }
+ } catch (error) {
+  accountNote.textContent = error.message;
+ } finally {
+  registerButton.disabled = false;
+ }
 });
 
 accountLogout.addEventListener("click", async () => {
