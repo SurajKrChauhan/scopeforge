@@ -155,3 +155,34 @@ def test_account_history_delete_and_clear_endpoints(tmp_path, monkeypatch):
     assert cleared.status_code == 200
     assert cleared.json()["deleted"] == 1
     assert client.get("/api/v1/history", headers=headers).json()["items"] == []
+
+
+
+def test_login_endpoint_throttles_repeated_failures_and_allows_after_window_reset(tmp_path, monkeypatch):
+    monkeypatch.setenv("SCOPEFORGE_DATABASE_PATH", str(tmp_path / "login-limit.sqlite3"))
+    from app.main import login_limiter
+    login_limiter.reset("testclient")
+    client = TestClient(app)
+    client.post("/api/v1/auth/register", json={
+        "username": "limited_user", "email": "limited@example.com",
+        "password": "a-very-long-test-password-123",
+    })
+
+    for _ in range(5):
+        response = client.post("/api/v1/auth/login", json={
+            "identity": "limited_user", "password": "incorrect-password",
+        })
+        assert response.status_code == 401
+
+    blocked = client.post("/api/v1/auth/login", json={
+        "identity": "limited_user", "password": "a-very-long-test-password-123",
+    })
+    assert blocked.status_code == 429
+    assert int(blocked.headers["retry-after"]) > 0
+
+    login_limiter.reset("testclient")
+    allowed = client.post("/api/v1/auth/login", json={
+        "identity": "limited_user", "password": "a-very-long-test-password-123",
+    })
+    assert allowed.status_code == 200
+    login_limiter.reset("testclient")
