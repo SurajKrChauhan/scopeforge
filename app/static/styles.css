@@ -25,3 +25,11 @@
 .token-panel input{min-width:0}
 #token-note{grid-column:2}
 @media(max-width:520px){.token-panel{grid-template-columns:1fr}.token-panel input{grid-column:1}#token-note{grid-column:1}}
+
+
+#account-form{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#account-form input{min-width:0}
+#account-form button{border:1px solid var(--line);background:#1b2844;color:#e4e0ff;padding:10px 12px;border-radius:9px;font:600 11px Manrope;cursor:pointer}
+#account-form button[type="submit"]{background:linear-gradient(100deg,#7967e9,#398da9);border:0}
+#account-note{grid-column:1/-1}
+@media(max-width:520px){#account-form{grid-template-columns:1fr}}
