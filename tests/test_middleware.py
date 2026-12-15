@@ -86,7 +86,7 @@ def test_api_token_rejects_missing_or_invalid_bearer(monkeypatch):
     from app.middleware import ApiTokenMiddleware
 
     async def scenario():
-        monkeypatch.setenv("SCOPEFORGE_API_TOKEN", "a-long-test-token-value")
+        monkeypatch.setenv("SCOPEFORGE_API_TOKEN", "scopeforge-test-token-32-chars-minimum")
         middleware = ApiTokenMiddleware(_ok_app)
         missing = await _request(middleware)
         invalid = await _request_with_headers(
@@ -103,7 +103,7 @@ def test_api_token_accepts_matching_bearer(monkeypatch):
     from app.middleware import ApiTokenMiddleware
 
     async def scenario():
-        token = "a-long-test-token-value"
+        token = "scopeforge-test-token-32-chars-minimum"
         monkeypatch.setenv("SCOPEFORGE_API_TOKEN", token)
         middleware = ApiTokenMiddleware(_ok_app)
         response = await _request_with_headers(
@@ -138,3 +138,14 @@ async def _request_with_headers(middleware, headers, client=("203.0.113.10", 123
     }
     await middleware(scope, receive, send)
     return sent
+
+def test_api_token_rejects_weak_server_configuration(monkeypatch):
+    from app.middleware import ApiTokenMiddleware
+
+    async def scenario():
+        monkeypatch.setenv("SCOPEFORGE_API_TOKEN", "too-short")
+        response = await _request(ApiTokenMiddleware(_ok_app))
+        assert response[0]["status"] == 503
+
+    asyncio.run(scenario())
+
