@@ -25,7 +25,7 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Pin TLS inspection to an already-validated resolved IP while retaining hostname SNI/certificate verification
 - [x] Disable RDAP redirects and cap RDAP response size
 - [x] Pin web-inspection and RDAP HTTPS connections to validated DNS answers while preserving TLS hostname verification
-- [ ] Add explicit RDAP provider rate limiting and caching
+- [x] Add process-local RDAP provider request spacing, bounded TTL caching and automated tests
 - [x] Domain registration lookup using RDAP with public-data caveats
 - [x] Basic uploaded-file metadata and SHA-256 analysis (5 MB cap; in-memory only)
 - [x] Browser-based JSON and CSV report downloads
