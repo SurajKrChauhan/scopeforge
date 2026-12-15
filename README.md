@@ -192,7 +192,7 @@ Endpoint: `GET /api/v1/domain/email-security/{domain}?dkim_selector=selector` (t
 
 ## Privacy and data sources
 
-- RDAP lookups send the requested domain to the public rdap.org service and may be redirected to an authoritative registry. Returned registration data can be redacted or incomplete.
+- RDAP lookups send the requested domain to the public rdap.org service. Redirects are deliberately not followed; a registry redirect must be handled through a separately validated provider flow. Returned registration data can be redacted or incomplete.
 - Website metadata inspection fetches the submitted public HTTPS page using the same restrictions as web inspection. Metadata is publisher-controlled and is not verified fact.
 - File metadata inspection accepts uploads up to 5 MB, calculates a SHA-256 hash in memory, and does not save uploaded contents or extract embedded EXIF/document metadata. Do not upload confidential files to a remotely hosted instance.
 
