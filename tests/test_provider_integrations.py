@@ -78,10 +78,26 @@ def test_ipwhois_provider_normalizes_response(monkeypatch):
     result = asyncio.run(provider.lookup("8.8.8.8"))
     assert result["ip"] == "8.8.8.8"
     assert result["isp"] == "Example ISP"
-    assert result["provider"] == "ipwhois"
+    assert result["country"] == "United States"
 
 
 def test_disabled_ipwhois_provider_fails_closed():
     provider = IPWhoIsProvider(ProviderSettings("ipwhois", False))
     with pytest.raises(ProviderError, match="disabled"):
         asyncio.run(provider.lookup("8.8.8.8"))
+
+def test_ipwhois_provider_rejects_redirects(monkeypatch):
+    async def fake_fetch(url, **kwargs):
+        return b"{}", 302, {}, "203.0.113.10"
+
+    monkeypatch.setattr("app.providers.ipwhois.fetch_public_https", fake_fetch)
+    provider = IPWhoIsProvider(ProviderSettings("ipwhois", True))
+    with pytest.raises(ProviderError, match="redirected"):
+        asyncio.run(provider.lookup("8.8.8.8"))
+
+
+def test_provider_settings_reject_unsafe_limits():
+    with pytest.raises(ValueError):
+        ProviderSettings("example", True, timeout_seconds=0)
+    with pytest.raises(ValueError):
+        ProviderSettings("example", True, max_response_bytes=10_000_000)
