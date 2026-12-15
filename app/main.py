@@ -1,6 +1,6 @@
 """ScopeForge FastAPI application."""
 from fastapi import FastAPI, HTTPException, UploadFile, File, Header, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
 import os
@@ -45,6 +45,30 @@ def _bearer_token(authorization: str | None) -> str:
     if scheme.lower() != "bearer" or not separator or not token.strip():
         raise HTTPException(status_code=401, detail="A valid account bearer token is required.")
     return token.strip()
+
+
+def _session_token(request: Request, authorization: str | None = None) -> str:
+    cookie_token = getattr(request.state, "session_token", "")
+    return cookie_token or _bearer_token(authorization)
+
+
+def _set_account_session_cookies(response: Response, request: Request, session: dict) -> None:
+    secure = request.url.scheme == "https"
+    max_age = int(session.get("expires_in", 7 * 86400))
+    response.set_cookie(
+        "scopeforge_session", session["access_token"], max_age=max_age,
+        httponly=True, secure=secure, samesite="strict", path="/",
+    )
+    response.set_cookie(
+        "scopeforge_csrf", session["csrf_token"], max_age=max_age,
+        httponly=False, secure=secure, samesite="strict", path="/",
+    )
+
+
+def _clear_account_session_cookies(response: Response, request: Request) -> None:
+    secure = request.url.scheme == "https"
+    response.delete_cookie("scopeforge_session", path="/", secure=secure, httponly=True, samesite="strict")
+    response.delete_cookie("scopeforge_csrf", path="/", secure=secure, httponly=False, samesite="strict")
 
 
 
@@ -120,7 +144,7 @@ async def confirm_email_verification(payload: dict):
     return {"status": "email_verified", "message": "Email verified. You can now sign in."}
 
 @app.post("/api/v1/auth/login", tags=["Account"])
-async def login_account(payload: dict, request: Request):
+async def login_account(payload: dict, request: Request, response: Response):
     database.initialize_database()
     client = request.client
     client_key = client.host if client else "unknown"
@@ -142,7 +166,10 @@ async def login_account(payload: dict, request: Request):
     if not user["email_verified"]:
         raise HTTPException(status_code=403, detail="Verify your email address before signing in.")
     login_limiter.reset(client_key)
-    return {"user": user, **database.create_session(user["id"])}
+    session = database.create_session(user["id"])
+    _set_account_session_cookies(response, request, session)
+    session.pop("csrf_token", None)
+    return {"user": user, **session}
 
 @app.post("/api/v1/auth/password-reset/request", tags=["Account Recovery"])
 async def request_password_reset(payload: dict, request: Request):
@@ -209,16 +236,17 @@ async def current_account(authorization: str | None = Header(default=None)):
 
 
 @app.post("/api/v1/auth/logout", tags=["Account"])
-async def logout_account(authorization: str | None = Header(default=None)):
+async def logout_account(request: Request, response: Response, authorization: str | None = Header(default=None)):
     database.initialize_database()
-    token = _bearer_token(authorization)
+    token = _session_token(request, authorization)
     if not database.revoke_session(token):
         raise HTTPException(status_code=401, detail="Account session is invalid or already revoked.")
+    _clear_account_session_cookies(response, request)
     return {"status": "logged_out"}
 
 
 @app.post("/api/v1/auth/change-password", tags=["Account"])
-async def change_account_password(payload: dict, request: Request):
+async def change_account_password(payload: dict, request: Request, response: Response):
     database.initialize_database()
     user = _account_user(request)
     current_password = payload.get("current_password", "")
@@ -232,6 +260,8 @@ async def change_account_password(payload: dict, request: Request):
     if not changed:
         raise HTTPException(status_code=401, detail="Current password is incorrect.")
     session = database.create_session(user["id"])
+    _set_account_session_cookies(response, request, session)
+    session.pop("csrf_token", None)
     return {"status": "password_changed", **session}
 
 
@@ -390,7 +420,7 @@ def _account_user(request: Request) -> dict:
 async def get_account_sessions(request: Request, authorization: str | None = Header(default=None)):
     database.initialize_database()
     user = _account_user(request)
-    token = _bearer_token(authorization)
+    token = _session_token(request, authorization)
     return {"items": database.list_sessions(user["id"], token)}
 
 
@@ -407,7 +437,7 @@ async def revoke_account_session(session_id: int, request: Request):
 async def revoke_other_account_sessions(request: Request, authorization: str | None = Header(default=None)):
     database.initialize_database()
     user = _account_user(request)
-    token = _bearer_token(authorization)
+    token = _session_token(request, authorization)
     return {"revoked": database.revoke_other_sessions(user["id"], token)}
 
 @app.get("/api/v1/history", tags=["Account"])
