@@ -226,10 +226,11 @@ async def confirm_password_reset(payload: dict):
     return {"status": "password_reset", "message": "Password updated. Please sign in again."}
 
 @app.get("/api/v1/auth/me", tags=["Account"])
-async def current_account(authorization: str | None = Header(default=None)):
+async def current_account(request: Request, authorization: str | None = Header(default=None)):
     database.initialize_database()
-    token = _bearer_token(authorization)
-    user = database.get_user_for_token(token)
+    user = getattr(request.state, "user", None)
+    if not user and authorization:
+        user = database.get_user_for_token(_bearer_token(authorization))
     if not user:
         raise HTTPException(status_code=401, detail="Account session is invalid or expired.")
     return {"user": user}
