@@ -1,6 +1,7 @@
 """Safe-by-default HTTPS inspection helpers for public websites."""
 from __future__ import annotations
 
+import ipaddress
 from urllib.parse import urlsplit, urlunsplit
 from typing import Any
 
@@ -26,18 +27,18 @@ def validate_public_https_url(value: str) -> str:
             raise InvalidTarget("Only standard HTTPS port 443 is supported.")
         host = parsed.hostname or ""
         try:
-            host = validate_hostname(host)
-        except InvalidTarget:
-            import ipaddress
             address = ipaddress.ip_address(host)
-            if address.is_multicast or not address.is_global or getattr(address, "ipv4_mapped", None) is not None:
-                raise InvalidTarget("Private and non-global IP addresses are not allowed.")
-            host = f"[{address}]" if address.version == 6 else str(address)
-        else:
+        except ValueError:
+            host = validate_hostname(host)
             # Preflight rejects unsafe answers; fetch_public_https repeats this
             # validation and pins the actual connection to that validated answer.
             from app.modules.domain_intelligence import resolve_public_addresses
             resolve_public_addresses(host, 443)
+            authority = host
+        else:
+            if address.is_multicast or not address.is_global or getattr(address, "ipv4_mapped", None) is not None:
+                raise InvalidTarget("Private and non-global IP addresses are not allowed.")
+            authority = f"[{address}]" if address.version == 6 else str(address)
         return urlunsplit(("https", host, parsed.path or "/", parsed.query, ""))
     except ValueError as exc:
         if isinstance(exc, InvalidTarget):
