@@ -68,3 +68,73 @@ def test_non_api_routes_are_not_rate_limited():
         assert first[0]["status"] == second[0]["status"] == 200
 
     asyncio.run(scenario())
+
+
+def test_api_token_is_optional_for_local_development(monkeypatch):
+    from app.middleware import ApiTokenMiddleware
+
+    async def scenario():
+        monkeypatch.delenv("SCOPEFORGE_API_TOKEN", raising=False)
+        middleware = ApiTokenMiddleware(_ok_app)
+        response = await _request(middleware)
+        assert response[0]["status"] == 200
+
+    asyncio.run(scenario())
+
+
+def test_api_token_rejects_missing_or_invalid_bearer(monkeypatch):
+    from app.middleware import ApiTokenMiddleware
+
+    async def scenario():
+        monkeypatch.setenv("SCOPEFORGE_API_TOKEN", "a-long-test-token-value")
+        middleware = ApiTokenMiddleware(_ok_app)
+        missing = await _request(middleware)
+        invalid = await _request_with_headers(
+            middleware, [(b"authorization", b"Bearer wrong-token")]
+        )
+        assert missing[0]["status"] == 401
+        assert invalid[0]["status"] == 401
+        assert dict(missing[0]["headers"])[b"www-authenticate"] == b"Bearer"
+
+    asyncio.run(scenario())
+
+
+def test_api_token_accepts_matching_bearer(monkeypatch):
+    from app.middleware import ApiTokenMiddleware
+
+    async def scenario():
+        token = "a-long-test-token-value"
+        monkeypatch.setenv("SCOPEFORGE_API_TOKEN", token)
+        middleware = ApiTokenMiddleware(_ok_app)
+        response = await _request_with_headers(
+            middleware, [(b"authorization", ("Bearer " + token).encode())]
+        )
+        assert response[0]["status"] == 200
+
+    asyncio.run(scenario())
+
+
+async def _request_with_headers(middleware, headers, client=("203.0.113.10", 1234), path="/api/v1/demo"):
+    sent = []
+
+    async def receive():
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(message):
+        sent.append(message)
+
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": "GET",
+        "scheme": "http",
+        "path": path,
+        "raw_path": path.encode(),
+        "query_string": b"",
+        "headers": headers,
+        "client": client,
+        "server": ("testserver", 80),
+    }
+    await middleware(scope, receive, send)
+    return sent
