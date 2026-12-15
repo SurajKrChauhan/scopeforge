@@ -28,8 +28,6 @@ def validate_public_https_url(value: str) -> str:
         host = parsed.hostname or ""
         try:
             address = ipaddress.ip_address(host)
-            if not address.is_global:
-                raise InvalidTarget("Private and non-global IP addresses are not allowed.")
         except ValueError:
             host = validate_hostname(host)
             try:
@@ -41,6 +39,9 @@ def validate_public_https_url(value: str) -> str:
             for answer in answers:
                 if not ipaddress.ip_address(answer[4][0]).is_global:
                     raise InvalidTarget("The hostname resolves to a private or non-global IP address.")
+        else:
+            if not address.is_global:
+                raise InvalidTarget("Private and non-global IP addresses are not allowed.")
         return urlunsplit(("https", parsed.netloc, parsed.path or "/", parsed.query, ""))
     except ValueError as exc:
         if isinstance(exc, InvalidTarget):
