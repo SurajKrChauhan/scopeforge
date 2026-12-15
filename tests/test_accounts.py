@@ -1,0 +1,65 @@
+from fastapi.testclient import TestClient
+
+from app.main import app
+
+
+def test_account_registration_login_profile_and_logout(tmp_path, monkeypatch):
+    monkeypatch.setenv("SCOPEFORGE_DATABASE_PATH", str(tmp_path / "accounts.sqlite3"))
+    client = TestClient(app)
+
+    registered = client.post(
+        "/api/v1/auth/register",
+        json={
+            "username": "scope_user",
+            "email": "scope@example.com",
+            "password": "a-very-long-test-password-123",
+        },
+    )
+    assert registered.status_code == 201
+    assert registered.json()["user"]["username"] == "scope_user"
+
+    login = client.post(
+        "/api/v1/auth/login",
+        json={"identity": "SCOPE_USER", "password": "a-very-long-test-password-123"},
+    )
+    assert login.status_code == 200
+    token = login.json()["access_token"]
+    assert len(token) > 30
+
+    profile = client.get(
+        "/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"}
+    )
+    assert profile.status_code == 200
+    assert profile.json()["user"]["email"] == "scope@example.com"
+
+    logout = client.post(
+        "/api/v1/auth/logout", headers={"Authorization": f"Bearer {token}"}
+    )
+    assert logout.status_code == 200
+    expired_profile = client.get(
+        "/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"}
+    )
+    assert expired_profile.status_code == 401
+
+
+def test_account_registration_rejects_weak_password(tmp_path, monkeypatch):
+    monkeypatch.setenv("SCOPEFORGE_DATABASE_PATH", str(tmp_path / "accounts.sqlite3"))
+    client = TestClient(app)
+    response = client.post(
+        "/api/v1/auth/register",
+        json={"username": "scope_user", "email": "scope@example.com", "password": "short"},
+    )
+    assert response.status_code == 400
+
+
+def test_account_registration_rejects_duplicate_username(tmp_path, monkeypatch):
+    monkeypatch.setenv("SCOPEFORGE_DATABASE_PATH", str(tmp_path / "accounts.sqlite3"))
+    client = TestClient(app)
+    payload = {
+        "username": "scope_user",
+        "email": "scope@example.com",
+        "password": "a-very-long-test-password-123",
+    }
+    assert client.post("/api/v1/auth/register", json=payload).status_code == 201
+    duplicate = {**payload, "email": "another@example.com"}
+    assert client.post("/api/v1/auth/register", json=duplicate).status_code == 400
