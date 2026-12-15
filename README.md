@@ -95,8 +95,9 @@ Account API:
 - `POST /api/v1/auth/login` with `identity` (username or email) and `password`.
 - `GET /api/v1/auth/me` with `Authorization: Bearer <account-session-token>`.
 - `POST /api/v1/auth/logout` with the same bearer header.
+- `POST /api/v1/auth/change-password` with `current_password` and `new_password`; successful changes revoke every existing session and return a fresh bearer token.
 
-This is an early account foundation, not yet a complete production identity system: email verification, password reset, CSRF/browser-cookie sessions, account recovery and roles are not implemented. Login currently limits each connecting IP to five failed attempts per 15-minute window. The limiter is process-local, resets on restart and is not shared across workers or instances; use a trusted edge rate limiter before public deployment. Signed-in account sessions authorize tool APIs and private activity-history endpoints. Public self-registration is enabled; do not expose an unaudited instance to the public internet.
+This is an early account foundation, not yet a complete production identity system: email verification, password reset, CSRF/browser-cookie sessions, account recovery and roles are not implemented. Signed-in users can change their password after confirming the current password; all existing sessions are revoked and a fresh session token is returned to the current device. Login currently limits each connecting IP to five failed attempts per 15-minute window. The limiter is process-local, resets on restart and is not shared across workers or instances; use a trusted edge rate limiter before public deployment. Signed-in account sessions authorize tool APIs and private activity-history endpoints. Public self-registration is enabled; do not expose an unaudited instance to the public internet.
 
 ## Run tests
 
@@ -182,3 +183,8 @@ files or analysis results. Each account is limited to the latest 1,000 entries.
 ## Login abuse protection
 
 The login endpoint allows up to five failed attempts from the same connecting IP address in a rolling 15-minute window. Further attempts receive HTTP 429 with a `Retry-After` header. A successful login clears that address's failure bucket. The control does not trust forwarded IP headers and does not persist client addresses or passwords. It is process-local and resets on restart; multiple workers or instances need a shared trusted rate limiter before public exposure.
+
+
+## Password changes and session revocation
+
+A signed-in user can call `POST /api/v1/auth/change-password` with the current and new password. New passwords must be 12–256 characters. On success, every active session for that account is revoked and a new bearer session is returned for the current device. A wrong current password does not change the account or revoke sessions. This endpoint does not provide password recovery; users who have lost access still need a separately designed recovery process.
