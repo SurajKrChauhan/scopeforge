@@ -127,9 +127,21 @@ class ApiTokenMiddleware:
         import hmac
         import os
 
-        expected = os.environ.get("SCOPEFORGE_API_TOKEN", "")
+        expected = os.environ.get("SCOPEFORGE_API_TOKEN", "").strip()
         if not expected:
             await self.app(scope, receive, send)
+            return
+        if len(expected) < 32:
+            body = b'{"detail":"Server API token configuration is invalid."}'
+            await send({
+                "type": "http.response.start",
+                "status": 503,
+                "headers": [
+                    (b"content-type", b"application/json"),
+                    (b"content-length", str(len(body)).encode("ascii")),
+                ],
+            })
+            await send({"type": "http.response.body", "body": body})
             return
 
         headers = dict(scope.get("headers", []))
