@@ -297,6 +297,7 @@ def create_password_reset(email: str) -> tuple[str, str] | None:
     now = _utc_now()
     expires = now + timedelta(minutes=PASSWORD_RESET_MINUTES)
     with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
         user = db.execute(
             "SELECT id, email FROM users WHERE email = ? COLLATE NOCASE",
             (normalized,),
@@ -325,6 +326,7 @@ def consume_password_reset(token: str, new_password: str) -> bool:
     now = _utc_now().isoformat()
     encoded = _hash_password(new_password)
     with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
         row = db.execute(
             """SELECT id, user_id FROM password_reset_tokens
                WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?""",
