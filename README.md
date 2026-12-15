@@ -4,7 +4,7 @@
 
 ScopeForge is an open-source, modular toolkit for ethical research, network intelligence, domain analysis, and authorized security investigations.
 
-> **Status:** Early development (v0.7.0). The dashboard and API are being built incrementally. Automated CI is configured; check the Actions tab for the latest test result.
+> **Status:** Early development (v0.8.0). The dashboard and API are being built incrementally. Automated CI is configured; check the Actions tab for the latest test result.
 
 ## Current modules
 
@@ -22,6 +22,9 @@ ScopeForge is an open-source, modular toolkit for ethical research, network inte
 | Email domain security | Reviews public SPF, DMARC, MX and CAA DNS records; optionally checks one supplied DKIM selector. |
 | Website metadata | Extracts title, description, author, canonical and Open Graph metadata from public HTTPS pages. |
 | File metadata | Inspects uploaded file name, size, basic signature and SHA-256 in memory; does not extract embedded EXIF. |
+| DNS propagation comparison | Compares A, AAAA and MX answers from Cloudflare and Google public DNS-over-HTTPS endpoints. |
+| Passive subdomain discovery | Lists names observed in public certificate-transparency logs via crt.sh; no target scanning. |
+| TLS certificate expiry | Reports remaining validity for a verified certificate served on public TCP port 443; point-in-time only. |
 | Local activity history | Stores tool name, status and timestamp in browser storage only when explicitly enabled; no query or result content is saved. |
 | JSON/CSV reports | Downloads the latest module result as JSON or a spreadsheet-friendly CSV from the dashboard. |
 | API rate limiting | Limits API requests to 60 per client address per minute using an in-memory sliding window. |
@@ -103,3 +106,11 @@ Use ScopeForge only for lawful research and systems you own or are explicitly au
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE).
+
+
+## Network intelligence (v0.8.0)
+
+- DNS propagation comparison: queries Cloudflare and Google DNS-over-HTTPS for A, AAAA and MX records. It compares two recursive resolvers only and is not proof of global propagation.
+- Passive subdomain discovery: queries public certificate-transparency records through crt.sh. It does not scan discovered hosts, and results may be stale or incomplete.
+- TLS certificate expiry: inspects the currently served, verified certificate on port 443 and reports remaining validity. It is a one-time check, not a scheduled monitor.
+- These modules send the submitted domain or hostname to the named public providers. Do not submit private/internal domain names.
