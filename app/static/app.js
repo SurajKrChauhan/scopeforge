@@ -182,6 +182,9 @@ function setAccountToken(_token) {
  // Account bearer tokens are no longer stored in browser storage; the server
  // issues an HttpOnly session cookie and a separate readable CSRF cookie.
  try { sessionStorage.removeItem(ACCOUNT_TOKEN_KEY); } catch {}
+ if (!_token) {
+  document.cookie = "scopeforge_csrf=; Max-Age=0; path=/; SameSite=Strict" + (location.protocol === "https:" ? "; Secure" : "");
+ }
 }
 async function accountRequest(path, payload) {
  const response = await fetch(path, {
