@@ -1,4 +1,18 @@
 from fastapi.testclient import TestClient
+import pytest
+
+from app import database
+
+
+@pytest.fixture(autouse=True)
+def mark_legacy_account_tests_verified(monkeypatch):
+    original = database.create_user
+    def create_verified_user(*args, **kwargs):
+        user = original(*args, **kwargs)
+        with database.connect() as db:
+            db.execute("UPDATE users SET email_verified = 1 WHERE id = ?", (user["id"],))
+        return user
+    monkeypatch.setattr(database, "create_user", create_verified_user)
 
 from app.main import app
 
