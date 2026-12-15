@@ -20,8 +20,11 @@ ScopeForge is an open-source, modular toolkit for ethical research, network inte
 | Robots.txt inspector | Reads a public site's robots.txt and extracts declared sitemap URLs without crawling them. |
 | Domain registration (RDAP) | Retrieves public registration events, status and nameservers via rdap.org. |
 | Website metadata | Extracts title, description, author, canonical and Open Graph metadata from public HTTPS pages. |
-| File metadata | Inspects uploaded file name, size, basic signature and SHA-256 in memory; does not extract embedded EXIF. |\n| Local activity history | Stores tool name, status and timestamp in browser storage only when explicitly enabled; no query or result content is saved. |
-| JSON/CSV reports | Downloads the latest module result as JSON or a spreadsheet-friendly CSV from the dashboard. |\n| API rate limiting | Limits API requests to 60 per client address per minute using an in-memory sliding window. |\n| Request audit events | Logs request ID, method, status and duration without logging client IP, URL, query or request body. |
+| File metadata | Inspects uploaded file name, size, basic signature and SHA-256 in memory; does not extract embedded EXIF. |
+| Local activity history | Stores tool name, status and timestamp in browser storage only when explicitly enabled; no query or result content is saved. |
+| JSON/CSV reports | Downloads the latest module result as JSON or a spreadsheet-friendly CSV from the dashboard. |
+| API rate limiting | Limits API requests to 60 per client address per minute using an in-memory sliding window. |
+| Request audit events | Logs request ID, method, status and duration without logging client IP, URL, query or request body. |
 
 The responsive dashboard is served at `/`; interactive API documentation is at `/docs`, and the health endpoint is `/health`.
 
@@ -67,7 +70,14 @@ Web inspection accepts HTTPS URLs on standard port 443, rejects credentials and 
 - Entries can be deleted individually or cleared together. Browser storage can be cleared through browser settings too.
 - History is device/browser-local; it is not synchronized across devices or users.
 
-## API limits and audit privacy\n\n- API routes are limited to 60 requests per client address per minute. The limiter is in-memory, resets on restart, and is per process; it is not a shared production rate limiter for multi-worker deployments.\n- The client address is used transiently as the limiter key and is not written to logs. Do not rely on forwarded headers unless a trusted-proxy design is explicitly configured.\n- Structured audit events include request ID, method, response status and duration only. Request paths, query strings, request bodies and client addresses are deliberately excluded.\n- JSON and CSV reports are generated in the user's browser from the latest result. CSV cells are quoted and formula-like values are neutralized.\n\n## Privacy and data sources
+## API limits and audit privacy
+
+- API routes are limited to 60 requests per client address per minute. The limiter is in-memory, resets on restart, and is per process; it is not a shared production rate limiter for multi-worker deployments.
+- The client address is used transiently as the limiter key and is not written to logs. Do not rely on forwarded headers unless a trusted-proxy design is explicitly configured.
+- Structured audit events include request ID, method, response status and duration only. Request paths, query strings, request bodies and client addresses are deliberately excluded.
+- JSON and CSV reports are generated in the user's browser from the latest result. CSV cells are quoted and formula-like values are neutralized.
+
+## Privacy and data sources
 
 - RDAP lookups send the requested domain to the public rdap.org service and may be redirected to an authoritative registry. Returned registration data can be redacted or incomplete.
 - Website metadata inspection fetches the submitted public HTTPS page using the same restrictions as web inspection. Metadata is publisher-controlled and is not verified fact.
