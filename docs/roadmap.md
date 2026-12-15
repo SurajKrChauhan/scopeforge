@@ -14,11 +14,12 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Offline password-strength heuristic
 - [x] Offline email-header parser
 - [x] GitHub Actions test workflow
-- [ ] Confirm CI run is green and expand integration tests
+- [x] Confirm CI run is green for foundation and expand integration tests
+- [x] HTTP security-header inspection for public HTTPS websites
+- [x] Robots.txt inspection and sitemap URL extraction
 
 ## Next modules
-- [ ] HTTP security-header inspection with strict SSRF protections
-- [ ] Robots.txt and sitemap inspection with safe URL validation
+- [ ] Strengthen outbound request isolation against DNS rebinding before exposing the service publicly
 - [ ] WHOIS lookup with provider/rate-limit documentation
 - [ ] File metadata inspection (local files only)
 - [ ] JSON and CSV report export
