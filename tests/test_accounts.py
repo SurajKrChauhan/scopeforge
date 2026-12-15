@@ -129,3 +129,29 @@ def test_tool_requests_are_saved_to_the_signed_in_users_history(tmp_path, monkey
     assert history.json()["items"][0]["tool"] == "DNS Records"
     assert history.json()["items"][0]["status"] == "success"
     assert "example.com" not in str(history.json())
+
+
+def test_account_history_delete_and_clear_endpoints(tmp_path, monkeypatch):
+    monkeypatch.setenv("SCOPEFORGE_DATABASE_PATH", str(tmp_path / "history-controls.sqlite3"))
+    client = TestClient(app)
+    client.post("/api/v1/auth/register", json={
+        "username": "history_controls", "email": "controls@example.com",
+        "password": "a-very-long-test-password-123",
+    })
+    login = client.post("/api/v1/auth/login", json={
+        "identity": "history_controls", "password": "a-very-long-test-password-123",
+    })
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+    from app import database
+    user = database.get_user_for_token(login.json()["access_token"])
+    first = database.add_activity(user["id"], "DNS Records", "success")
+    database.add_activity(user["id"], "IP Intelligence", "error")
+
+    deleted = client.delete(f"/api/v1/history/{first['id']}", headers=headers)
+    assert deleted.status_code == 200
+    assert [x["tool"] for x in client.get("/api/v1/history", headers=headers).json()["items"]] == ["IP Intelligence"]
+
+    cleared = client.delete("/api/v1/history", headers=headers)
+    assert cleared.status_code == 200
+    assert cleared.json()["deleted"] == 1
+    assert client.get("/api/v1/history", headers=headers).json()["items"] == []
