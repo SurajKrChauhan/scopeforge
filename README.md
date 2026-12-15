@@ -70,13 +70,13 @@ The supplied Compose service uses a read-only root filesystem, drops Linux capab
 
 ## Optional API access token
 
-For a single-operator deployment, set a long random `SCOPEFORGE_API_TOKEN` value in the server environment. Generate one with:
+For a single-operator deployment, set a random `SCOPEFORGE_API_TOKEN` value of at least 32 characters in the server environment. Generate one with:
 
 ```bash
 python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
-The dashboard has an API token field. Paste the token supplied by the server administrator; it is held in the current browser tab's `sessionStorage` and sent in the `Authorization: Bearer` header. The server compares tokens in constant time and does not log them. The token is not stored in the repository.
+The dashboard has an API token field. Paste the token supplied by the server administrator; it is held in the current browser tab's `sessionStorage` and sent in the `Authorization: Bearer` header. The server compares tokens in constant time and does not log them. The token is not stored in the repository. Configurations shorter than 32 characters are rejected.
 
 For Docker Compose, export `SCOPEFORGE_API_TOKEN` in the shell before running `docker compose up --build`. If the variable is unset, the API remains in open local-development mode. Do not mistake this single shared token for per-user authentication: it does not provide accounts, roles, or user-specific data isolation.
 
