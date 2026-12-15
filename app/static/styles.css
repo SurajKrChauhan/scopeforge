@@ -38,3 +38,5 @@
 .history-panel .history-note{margin:12px 0}
 
 #register-fields{grid-column:1/-1;grid-template-columns:1fr 1fr;gap:8px}#register-fields:not([hidden]){display:grid}@media(max-width:520px){#register-fields{grid-template-columns:1fr}}
+
+#password-change{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:10px;background:#0b1223}#password-change[hidden]{display:none}#password-change strong{grid-column:1/-1;font-size:12px}#password-change button{grid-column:1/-1;border:1px solid var(--line);background:#1b2844;color:#e4e0ff;padding:10px 12px;border-radius:9px;font:600 11px Manrope;cursor:pointer}@media(max-width:520px){#password-change{grid-template-columns:1fr}}
