@@ -6,6 +6,8 @@ import math
 import time
 import uuid
 from collections import deque
+from http.cookies import SimpleCookie
+from urllib.parse import urlsplit
 
 logger = logging.getLogger("scopeforge.audit")
 
@@ -143,9 +145,58 @@ class ApiTokenMiddleware:
         supplied = supplied.strip() if scheme.lower() == "bearer" else ""
         database.initialize_database()
         user = database.get_user_for_token(supplied) if supplied else None
+        session_token = supplied if user else ""
+
+        if not user:
+            cookie_header = headers.get(b"cookie", b"").decode("latin-1")
+            cookies = SimpleCookie()
+            try:
+                cookies.load(cookie_header)
+            except Exception:
+                cookies = SimpleCookie()
+            session_cookie = cookies.get("scopeforge_session")
+            csrf_cookie = cookies.get("scopeforge_csrf")
+            if session_cookie and csrf_cookie:
+                candidate_session = session_cookie.value
+                candidate_csrf = csrf_cookie.value
+                user = database.get_user_for_cookie(candidate_session, candidate_csrf)
+                if user:
+                    session_token = candidate_session
+                    if scope.get("method", "GET").upper() in {"POST", "PUT", "PATCH", "DELETE"}:
+                        csrf_header = headers.get(b"x-csrf-token", b"").decode("latin-1")
+                        origin = headers.get(b"origin", b"").decode("latin-1")
+                        host = headers.get(b"host", b"").decode("latin-1")
+                        try:
+                            parsed_origin = urlsplit(origin)
+                            origin_is_same = (
+                                parsed_origin.scheme in {"http", "https"}
+                                and parsed_origin.netloc.lower() == host.lower()
+                                and not parsed_origin.username
+                                and not parsed_origin.password
+                            )
+                        except ValueError:
+                            origin_is_same = False
+                        csrf_matches = (
+                            bool(csrf_header)
+                            and hmac.compare_digest(csrf_header, candidate_csrf)
+                        )
+                        if not origin_is_same or not csrf_matches:
+                            body = b'{"detail":"CSRF validation failed. Refresh the page and try again."}'
+                            await send({
+                                "type": "http.response.start",
+                                "status": 403,
+                                "headers": [
+                                    (b"content-type", b"application/json"),
+                                    (b"content-length", str(len(body)).encode("ascii")),
+                                ],
+                            })
+                            await send({"type": "http.response.body", "body": body})
+                            return
 
         if user:
             scope.setdefault("state", {})["user"] = user
+            if session_token:
+                scope.setdefault("state", {})["session_token"] = session_token
             status_code = 500
 
             async def capture_status(message):
