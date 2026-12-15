@@ -1,5 +1,5 @@
 """ScopeForge FastAPI application."""
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, UploadFile, File
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
@@ -8,8 +8,10 @@ from app.modules.ip_intelligence import InvalidIPAddress, lookup_public_ip
 from app.modules.domain_intelligence import InvalidTarget, lookup_dns, reverse_dns, inspect_tls
 from app.modules.local_analysis import analyze_password, parse_email_headers
 from app.modules.web_inspection import InvalidTarget as InvalidWebTarget, inspect_security_headers, inspect_robots_sitemap, fetch_public_page
+from app.modules.rdap_intelligence import InvalidDomain, lookup_domain_registration
+from app.modules.metadata_analysis import extract_website_metadata, inspect_uploaded_file
 
-app=FastAPI(title="ScopeForge API",description="Ethical OSINT and reconnaissance toolkit API.",version="0.3.0")
+app=FastAPI(title="ScopeForge API",description="Ethical OSINT and reconnaissance toolkit API.",version="0.4.0")
 STATIC_DIR=Path(__file__).parent/"static"
 app.mount("/static",StaticFiles(directory=STATIC_DIR),name="static")
 
@@ -83,3 +85,36 @@ async def email_header_analysis(payload:dict):
         if not isinstance(headers,str): raise ValueError("Headers must be text.")
         return parse_email_headers(headers)
     except ValueError as exc: raise HTTPException(status_code=400,detail=str(exc)) from exc
+
+
+@app.get("/api/v1/domain/registration/{domain}", tags=["Domain Intelligence"])
+async def domain_registration(domain: str):
+    try:
+        return await lookup_domain_registration(domain)
+    except InvalidDomain as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except LookupError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/web/metadata", tags=["Web Inspection"])
+async def website_metadata(url: str):
+    try:
+        html, status, _ = await fetch_public_page(url)
+        result = extract_website_metadata(html, url)
+        result["http_status"] = status
+        return result
+    except InvalidWebTarget as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except LookupError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/analyze/file-metadata", tags=["Local Analysis"])
+async def file_metadata(file: UploadFile = File(...)):
+    data = await file.read(5 * 1024 * 1024 + 1)
+    await file.close()
+    try:
+        return inspect_uploaded_file(file.filename or "uploaded-file", file.content_type, data)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
