@@ -12,7 +12,7 @@ from app.modules.rdap_intelligence import InvalidDomain, lookup_domain_registrat
 from app.modules.metadata_analysis import extract_website_metadata, inspect_uploaded_file
 from app.middleware import RateLimitAuditMiddleware
 
-app=FastAPI(title="ScopeForge API",description="Ethical OSINT and reconnaissance toolkit API.",version="0.5.0")
+app=FastAPI(title="ScopeForge API",description="Ethical OSINT and reconnaissance toolkit API.",version="0.6.0")
 app.add_middleware(RateLimitAuditMiddleware, requests=60, window_seconds=60)
 STATIC_DIR=Path(__file__).parent/"static"
 app.mount("/static",StaticFiles(directory=STATIC_DIR),name="static")
