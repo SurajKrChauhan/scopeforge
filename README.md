@@ -4,7 +4,7 @@
 
 ScopeForge is an open-source, modular toolkit for ethical research, network intelligence, domain analysis, and authorized security investigations.
 
-> **Status:** Early development (v0.6.0). The dashboard and API are being built incrementally. Automated CI is configured; check the Actions tab for the latest test result.
+> **Status:** Early development (v0.7.0). The dashboard and API are being built incrementally. Automated CI is configured; check the Actions tab for the latest test result.
 
 ## Current modules
 
@@ -19,6 +19,7 @@ ScopeForge is an open-source, modular toolkit for ethical research, network inte
 | HTTP security headers | Reviews common browser security headers on public HTTPS websites. |
 | Robots.txt inspector | Reads a public site's robots.txt and extracts declared sitemap URLs without crawling them. |
 | Domain registration (RDAP) | Retrieves public registration events, status and nameservers via rdap.org. |
+| Email domain security | Reviews public SPF, DMARC, MX and CAA DNS records; optionally checks one supplied DKIM selector. |
 | Website metadata | Extracts title, description, author, canonical and Open Graph metadata from public HTTPS pages. |
 | File metadata | Inspects uploaded file name, size, basic signature and SHA-256 in memory; does not extract embedded EXIF. |
 | Local activity history | Stores tool name, status and timestamp in browser storage only when explicitly enabled; no query or result content is saved. |
@@ -61,6 +62,12 @@ GitHub Actions runs the test suite on pushes and pull requests to `main`.
 ## Web inspection safety note
 
 Web inspection accepts HTTPS URLs on standard port 443, rejects credentials and non-global IP destinations during DNS preflight, and does not follow redirects. DNS can change between preflight and connection (DNS rebinding); this is defense-in-depth, not a complete SSRF boundary. Run the service with outbound network restrictions or in an isolated environment if exposing it to untrusted users. Sitemap URLs are extracted but not fetched.
+
+## Email domain security
+
+The passive email-domain security endpoint checks SPF and DMARC TXT records, MX availability and CAA records. You may optionally supply a DKIM selector to check its public DNS TXT record. It does not send email, test mailboxes, or prove that a policy is correctly deployed. DNS results may be cached or incomplete.
+
+Endpoint: `GET /api/v1/domain/email-security/{domain}?dkim_selector=selector` (the DKIM selector is optional).
 
 ## Local activity history
 
