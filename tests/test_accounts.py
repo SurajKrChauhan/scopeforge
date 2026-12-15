@@ -255,7 +255,7 @@ def test_password_change_rejects_wrong_current_and_weak_new_password(tmp_path, m
 
 def test_session_management_lists_current_and_revokes_owned_sessions(tmp_path, monkeypatch):
     monkeypatch.setenv("SCOPEFORGE_DATABASE_PATH", str(tmp_path / "sessions.sqlite3"))
-    client = TestClient(app)
+    client = TestClient(app, client=("192.0.2.101", 1234))
     client.post("/api/v1/auth/register", json={
         "username": "session_owner", "email": "sessions@example.com",
         "password": "a-very-long-test-password-123",
@@ -284,7 +284,7 @@ def test_session_management_lists_current_and_revokes_owned_sessions(tmp_path, m
 
 def test_session_management_prevents_cross_account_revocation_and_revoke_others_keeps_current(tmp_path, monkeypatch):
     monkeypatch.setenv("SCOPEFORGE_DATABASE_PATH", str(tmp_path / "session-ownership.sqlite3"))
-    client = TestClient(app)
+    client = TestClient(app, client=("192.0.2.102", 1234))
     password = "a-very-long-test-password-123"
 
     def login(username, email):
