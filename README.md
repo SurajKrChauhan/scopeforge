@@ -4,96 +4,63 @@
 
 ScopeForge is an open-source, modular toolkit for ethical research, network intelligence, domain analysis, and authorized security investigations.
 
-> **Project status:** Early development. Only features documented as implemented and tested should be considered available.
+> **Status:** Early development. The dashboard and API are being built incrementally. Automated CI is configured; check the Actions tab for the latest test result.
 
-## Principles
+## Current modules
 
-- Use public, consent-based data sources.
-- Test only systems and assets you own or are explicitly authorized to assess.
-- Validate and normalize inputs before making external requests.
-- Keep API keys and secrets out of source control.
-- Clearly document data sources, limitations, and errors.
+| Module | What it does |
+|---|---|
+| Public IP intelligence | Looks up a globally routable IP using ipwho.is; rejects non-global addresses. |
+| DNS records | Queries A, AAAA, MX, NS, TXT and CAA records. |
+| Reverse DNS | Retrieves the PTR hostname for a public IP. |
+| TLS certificate | Inspects a domain's verified HTTPS certificate on port 443. |
+| Password strength | Local heuristic; password text is not sent to a third-party provider. |
+| Email header parser | Offline parsing of common headers, Received hops and Authentication-Results. |
 
-## Current feature
-
-- **Public IP lookup (basic):** Looks up a public IPv4 or IPv6 address using the ipwho.is public API. Private, reserved, and otherwise non-global addresses are rejected.
-
-## Planned structure
-
-```text
-scopeforge/
-├── app/
-│   ├── main.py
-│   └── modules/
-│       └── ip_intelligence.py
-├── docs/
-│   └── roadmap.md
-├── tests/
-│   └── test_ip_intelligence.py
-├── .env.example
-├── .gitignore
-├── requirements.txt
-└── README.md
-```
+The responsive dashboard is served at `/`; interactive API documentation is at `/docs`, and the health endpoint is `/health`.
 
 ## Run locally
 
 Python 3.11 or newer is recommended.
 
-1. Create and activate a virtual environment:
+```bash
+python -m venv .venv
+```
 
-   ```bash
-   python -m venv .venv
-   ```
+Activate the environment:
 
-   Windows:
+- Windows PowerShell: `.venv\\Scripts\\Activate.ps1`
+- macOS/Linux: `source .venv/bin/activate`
 
-   ```powershell
-   .venv\Scripts\Activate.ps1
-   ```
+Install and run:
 
-   macOS/Linux:
+```bash
+pip install -r requirements.txt
+uvicorn app.main:app --reload
+```
 
-   ```bash
-   source .venv/bin/activate
-   ```
-
-2. Install dependencies:
-
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-3. Start the API:
-
-   ```bash
-   uvicorn app.main:app --reload
-   ```
-
-4. Open the interactive API docs at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs).
-
-### Example
-
-Call `GET /api/v1/ip/8.8.8.8` to look up a public IP address.
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000) for the dashboard or [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) for API docs.
 
 ## Run tests
 
 ```bash
-pytest
+pytest -q
 ```
 
-## Data source and privacy
+GitHub Actions runs the test suite on pushes and pull requests to `main`.
 
-The IP lookup feature sends the submitted public IP address to [ipwho.is](https://ipwho.is/) to retrieve its response. Do not submit private or sensitive information. Review the provider's terms and privacy policy before use.
+## Privacy and data sources
 
-## Roadmap
-
-See [docs/roadmap.md](docs/roadmap.md).
+- Public IP lookup sends the submitted public IP to [ipwho.is](https://ipwho.is/).
+- DNS lookup uses the machine's configured DNS resolver.
+- Reverse DNS uses the system resolver.
+- TLS inspection connects to the supplied hostname on standard HTTPS port 443 and verifies the certificate.
+- Password analysis and email-header parsing run locally in the API process. Do not submit passwords you actively use or sensitive email contents to a server you do not control.
 
 ## Responsible use
 
-ScopeForge is intended for lawful, ethical research and authorized security work. Do not use it to stalk, dox, harass, bypass access controls, or investigate people without a legitimate lawful basis. Users are responsible for complying with applicable laws and third-party service terms.
+Use ScopeForge only for lawful research and systems you own or are explicitly authorized to assess. Do not use it to stalk, dox, harass, bypass access controls, or collect personal data without a legitimate lawful basis. Users are responsible for applicable laws and third-party service terms.
 
 ## License
 
-Licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE).
+Apache License 2.0. See [LICENSE](LICENSE).
