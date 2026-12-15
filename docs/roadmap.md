@@ -19,10 +19,12 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Robots.txt inspection and sitemap URL extraction
 
 ## Next modules
-- [ ] Strengthen outbound request isolation against DNS rebinding before exposing the service publicly\n- [ ] Add explicit RDAP provider rate limiting and caching
+- [ ] Strengthen outbound request isolation against DNS rebinding before exposing the service publicly
+- [ ] Add explicit RDAP provider rate limiting and caching
 - [x] Domain registration lookup using RDAP with public-data caveats
 - [x] Basic uploaded-file metadata and SHA-256 analysis (5 MB cap; in-memory only)
-- [ ] JSON and CSV report export\n- [x] Website metadata extraction for public HTTPS pages
+- [ ] JSON and CSV report export
+- [x] Website metadata extraction for public HTTPS pages
 - [ ] API rate limiting and structured audit logging
 
 ## Later
