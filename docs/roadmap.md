@@ -25,7 +25,8 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Basic uploaded-file metadata and SHA-256 analysis (5 MB cap; in-memory only)
 - [x] Browser-based JSON and CSV report downloads
 - [x] Website metadata extraction for public HTTPS pages
-- [x] In-memory API rate limiting (60 requests per client per minute)\n- [x] Privacy-safe structured request audit events
+- [x] In-memory API rate limiting (60 requests per client per minute)
+- [x] Privacy-safe structured request audit events
 
 ## Later
 - [x] Opt-in browser-local activity history with individual delete and clear-all controls (metadata only; no query/result content)
