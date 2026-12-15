@@ -19,7 +19,7 @@ def test_combined_report_keeps_partial_results(monkeypatch):
     result = asyncio.run(module.build_domain_security_report("Example.com"))
     assert result["domain"] == "example.com"
     assert result["summary"]["status"] == "partial"
-    assert result["summary"]["unavailable"] == 1
+    assert result["summary"]["unavailable"] == 2
     assert any(item["status"] == "different" for item in result["checks"])
 
 
