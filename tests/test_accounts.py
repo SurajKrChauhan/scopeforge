@@ -323,3 +323,60 @@ def test_session_management_prevents_cross_account_revocation_and_revoke_others_
     assert client.get("/api/v1/auth/me", headers=headers_a).status_code == 200
     assert client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token_a2}"}).status_code == 401
     assert client.get("/api/v1/auth/me", headers=headers_b).status_code == 200
+
+
+
+def test_browser_login_uses_httponly_cookie_and_csrf_protection(tmp_path, monkeypatch):
+    monkeypatch.setenv("SCOPEFORGE_DATABASE_PATH", str(tmp_path / "cookie-session.sqlite3"))
+    client = TestClient(app, base_url="http://testserver")
+    password = "a-very-long-test-password-123"
+    assert client.post("/api/v1/auth/register", json={
+        "username": "cookie_user", "email": "cookie@example.com", "password": password,
+    }).status_code == 201
+
+    login = client.post("/api/v1/auth/login", json={
+        "identity": "cookie_user", "password": password,
+    })
+    assert login.status_code == 200
+    assert "scopeforge_session" in login.cookies
+    assert "scopeforge_csrf" in login.cookies
+    assert "httponly" in login.headers.get("set-cookie", "").lower()
+    assert "samesite=strict" in login.headers.get("set-cookie", "").lower()
+    csrf = client.cookies.get("scopeforge_csrf")
+    assert csrf
+    # The dashboard receives a CSRF cookie, never a browser-storage instruction.
+    profile = client.get("/api/v1/auth/me")
+    assert profile.status_code == 200
+
+    missing_csrf = client.post("/api/v1/auth/sessions/revoke-others")
+    assert missing_csrf.status_code == 403
+    wrong_origin = client.post(
+        "/api/v1/auth/sessions/revoke-others",
+        headers={"Origin": "https://attacker.example", "X-CSRF-Token": csrf},
+    )
+    assert wrong_origin.status_code == 403
+
+    accepted = client.post(
+        "/api/v1/auth/sessions/revoke-others",
+        headers={"Origin": "http://testserver", "X-CSRF-Token": csrf},
+    )
+    assert accepted.status_code == 200
+
+
+def test_cookie_logout_revokes_session_and_clears_cookies(tmp_path, monkeypatch):
+    monkeypatch.setenv("SCOPEFORGE_DATABASE_PATH", str(tmp_path / "cookie-logout.sqlite3"))
+    client = TestClient(app, base_url="http://testserver")
+    password = "a-very-long-test-password-123"
+    client.post("/api/v1/auth/register", json={
+        "username": "cookie_logout", "email": "cookie-logout@example.com", "password": password,
+    })
+    login = client.post("/api/v1/auth/login", json={
+        "identity": "cookie_logout", "password": password,
+    })
+    csrf = client.cookies.get("scopeforge_csrf")
+    assert csrf
+    logout = client.post("/api/v1/auth/logout", headers={
+        "Origin": "http://testserver", "X-CSRF-Token": csrf,
+    })
+    assert logout.status_code == 200
+    assert client.get("/api/v1/auth/me").status_code == 401
