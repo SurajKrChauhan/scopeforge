@@ -151,13 +151,11 @@ These controls improve account visibility but do not replace email verification,
 - The multipart filename and declared MIME type are untrusted client metadata; the signature label is a basic header check, not malware scanning or proof that a file is safe.
 - The application buffers bounded API request bodies to enforce the limit. A reverse proxy should also enforce request-body limits and connection/time limits before requests reach the app.
 
-## API request and upload limits
+## CORS and reverse-proxy deployment
 
-- API request bodies are bounded before FastAPI parses them: JSON and other API requests are limited to 1 MiB.
-- The file-metadata endpoint allows a bounded multipart envelope and enforces a separate 5 MiB maximum on the uploaded file bytes.
-- Oversized requests return HTTP 413. Upload contents are read in memory only and are not persisted.
-- The multipart filename and declared MIME type are untrusted client metadata; the signature label is a basic header check, not malware scanning or proof that a file is safe.
-- The application buffers bounded API request bodies to enforce the limit. A reverse proxy should also enforce request-body limits and connection/time limits before requests reach the app.
+CORS is disabled by default for the same-origin dashboard. If a separate browser frontend is required, set `SCOPEFORGE_CORS_ORIGINS` to a comma-separated list of exact origins (for example, `https://app.example.com`). Wildcards are rejected and credentialed CORS is enabled only for those explicit origins. CORS does not replace authentication or CSRF protection.
+
+The Docker Compose example binds the application to host loopback only. Put a maintained TLS reverse proxy in front of it, configure `FORWARDED_ALLOW_IPS` to the exact trusted proxy address/CIDR, and ensure the proxy overwrites incoming forwarded headers. Enable HTTPS redirects and HSTS at the proxy. See [the deployment security checklist](docs/deployment-security.md); do not expose the application directly to the public internet.
 
 ## Run tests
 
