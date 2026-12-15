@@ -4,7 +4,7 @@
 
 ScopeForge is an open-source, modular toolkit for ethical research, network intelligence, domain analysis, and authorized security investigations.
 
-> **Status:** Early development. The dashboard and API are being built incrementally. Automated CI is configured; check the Actions tab for the latest test result.
+> **Status:** Early development (v0.4.0). The dashboard and API are being built incrementally. Automated CI is configured; check the Actions tab for the latest test result.
 
 ## Current modules
 
@@ -17,7 +17,7 @@ ScopeForge is an open-source, modular toolkit for ethical research, network inte
 | Password strength | Local heuristic; password text is not sent to a third-party provider. |
 | Email header parser | Offline parsing of common headers, Received hops and Authentication-Results. |
 | HTTP security headers | Reviews common browser security headers on public HTTPS websites. |
-| Robots.txt inspector | Reads a public site's robots.txt and extracts declared sitemap URLs without crawling them. |
+| Robots.txt inspector | Reads a public site's robots.txt and extracts declared sitemap URLs without crawling them. |\n| Domain registration (RDAP) | Retrieves public registration events, status and nameservers via rdap.org. |\n| Website metadata | Extracts title, description, author, canonical and Open Graph metadata from public HTTPS pages. |\n| File metadata | Inspects uploaded file name, size, basic signature and SHA-256 in memory; does not extract embedded EXIF. |
 
 The responsive dashboard is served at `/`; interactive API documentation is at `/docs`, and the health endpoint is `/health`.
 
@@ -55,7 +55,7 @@ GitHub Actions runs the test suite on pushes and pull requests to `main`.
 
 Web inspection accepts HTTPS URLs on standard port 443, rejects credentials and non-global IP destinations during DNS preflight, and does not follow redirects. DNS can change between preflight and connection (DNS rebinding); this is defense-in-depth, not a complete SSRF boundary. Run the service with outbound network restrictions or in an isolated environment if exposing it to untrusted users. Sitemap URLs are extracted but not fetched.
 
-## Privacy and data sources
+## Privacy and data sources\n\n- RDAP lookups send the requested domain to the public rdap.org service and may be redirected to an authoritative registry. Returned registration data can be redacted or incomplete.\n- Website metadata inspection fetches the submitted public HTTPS page using the same restrictions as web inspection. Metadata is publisher-controlled and is not verified fact.\n- File metadata inspection accepts uploads up to 5 MB, calculates a SHA-256 hash in memory, and does not save uploaded contents or extract embedded EXIF/document metadata. Do not upload confidential files to a remotely hosted instance.
 
 - Public IP lookup sends the submitted public IP to [ipwho.is](https://ipwho.is/).
 - DNS lookup uses the machine's configured DNS resolver.
