@@ -147,7 +147,7 @@ class ApiTokenMiddleware:
         user = database.get_user_for_token(supplied) if supplied else None
         session_token = supplied if user else ""
 
-        if not user:
+        if not user and not supplied:
             cookie_header = headers.get(b"cookie", b"").decode("latin-1")
             cookies = SimpleCookie()
             try:
