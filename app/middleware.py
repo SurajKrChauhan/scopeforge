@@ -12,6 +12,38 @@ from urllib.parse import urlsplit
 logger = logging.getLogger("scopeforge.audit")
 
 
+def parse_cors_origins(value: str | None) -> list[str]:
+    """Parse explicit browser origins; wildcard CORS is forbidden."""
+    origins = []
+    for raw in (value or "").split(","):
+        origin = raw.strip()
+        if not origin:
+            continue
+        if origin == "*":
+            raise ValueError("SCOPEFORGE_CORS_ORIGINS must list explicit origins; '*' is not allowed.")
+        try:
+            parsed = urlsplit(origin)
+            valid = (
+                parsed.scheme in {"http", "https"}
+                and bool(parsed.hostname)
+                and bool(parsed.netloc)
+                and not parsed.username
+                and not parsed.password
+                and not parsed.path
+                and not parsed.query
+                and not parsed.fragment
+                and parsed.netloc == parsed.netloc.lower()
+            )
+            _ = parsed.port
+        except ValueError:
+            valid = False
+        if not valid:
+            raise ValueError(f"Invalid CORS origin: {origin!r}. Use an origin such as https://app.example.com.")
+        if origin not in origins:
+            origins.append(origin)
+    return origins
+
+
 class RequestSizeLimitMiddleware:
     """Bound API request bodies before FastAPI parses JSON or multipart data.
 
