@@ -107,3 +107,17 @@ def test_password_reset_request_does_not_disclose_smtp_failure(tmp_path, monkeyp
     })
     assert response.status_code == 200
     assert response.json()["status"] == "if_registered"
+
+
+
+def test_password_reset_response_stays_generic_with_unsafe_public_url(tmp_path, monkeypatch):
+    client, _, _ = _prepare_client(tmp_path, monkeypatch, "unsafe-url.sqlite3")
+    monkeypatch.setenv("SCOPEFORGE_PUBLIC_URL", "https://user:secret@scopeforge.example")
+    known = client.post("/api/v1/auth/password-reset/request", json={
+        "email": "recover@example.com",
+    })
+    unknown = client.post("/api/v1/auth/password-reset/request", json={
+        "email": "not-registered@example.com",
+    })
+    assert known.status_code == unknown.status_code == 200
+    assert known.json() == unknown.json()
