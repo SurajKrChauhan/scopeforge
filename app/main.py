@@ -24,10 +24,10 @@ app=FastAPI(title="ScopeForge API",description="Ethical OSINT and reconnaissance
 login_limiter = LoginAttemptLimiter(attempts=5, window_seconds=900)
 password_reset_limiter = LoginAttemptLimiter(attempts=3, window_seconds=900)
 email_verification_limiter = LoginAttemptLimiter(attempts=3, window_seconds=900)
+app.add_middleware(RequestSizeLimitMiddleware)
 app.add_middleware(ApiTokenMiddleware)
 app.add_middleware(RateLimitAuditMiddleware, requests=60, window_seconds=60)
 app.add_middleware(SecurityHeadersMiddleware)
-app.add_middleware(RequestSizeLimitMiddleware)
 STATIC_DIR=Path(__file__).parent/"static"
 app.mount("/static",StaticFiles(directory=STATIC_DIR),name="static")
 
