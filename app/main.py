@@ -108,7 +108,7 @@ async def request_password_reset(payload: dict, request: Request):
             raise HTTPException(status_code=503, detail="Account recovery URL is not configured safely.")
         if parsed.scheme != "https" and parsed.hostname not in {"localhost", "127.0.0.1"}:
             raise HTTPException(status_code=503, detail="Public account recovery requires an HTTPS URL.")
-        reset_url = base_url + "/?reset_token=" + quote(raw_token, safe="")
+        reset_url = base_url + "/#reset_token=" + quote(raw_token, safe="")
         try:
             send_password_reset_email(recipient, reset_url)
         except EmailDeliveryError:
