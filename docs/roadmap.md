@@ -1,43 +1,38 @@
 # ScopeForge Roadmap
 
-This roadmap tracks intended work. A feature is not considered complete until it is implemented, tested, and documented.
+A feature is complete only after implementation, automated tests, and documentation. This roadmap distinguishes the current foundation from future work.
 
 ## Foundation
-
 - [x] FastAPI application and health endpoint
-- [x] Public IP lookup through ipwho.is
-- [x] Reject malformed, private, reserved, and non-global IP addresses
-- [x] Initial input-validation tests
-- [ ] Add automated CI test workflow
-- [ ] Add structured logging and consistent error responses
+- [x] Public IP lookup using ipwho.is
+- [x] Reject non-global IP addresses in public IP lookup
+- [x] Initial IP validation tests
+- [x] Dark responsive web dashboard
+- [x] DNS record lookup (A, AAAA, MX, NS, TXT, CAA)
+- [x] Reverse DNS lookup for public IPs
+- [x] TLS certificate inspection on HTTPS port 443
+- [x] Offline password-strength heuristic
+- [x] Offline email-header parser
+- [x] GitHub Actions test workflow
+- [ ] Confirm CI run is green and expand integration tests
 
-## Network and domain intelligence
-
-- [ ] DNS record lookup
-- [ ] Reverse DNS lookup
-- [ ] WHOIS lookup
-- [ ] TLS certificate inspection
-- [ ] HTTP security-header inspection
-- [ ] Robots.txt and sitemap inspection
-- [ ] Subdomain discovery using permitted public sources
-
-## Email and file analysis
-
-- [ ] Email header parser (offline analysis)
-- [ ] MX record lookup
+## Next modules
+- [ ] HTTP security-header inspection with strict SSRF protections
+- [ ] Robots.txt and sitemap inspection with safe URL validation
+- [ ] WHOIS lookup with provider/rate-limit documentation
 - [ ] File metadata inspection (local files only)
-- [ ] Password-strength estimator (local analysis)
+- [ ] JSON and CSV report export
+- [ ] API rate limiting and structured audit logging
 
-## Reporting and usability
-
-- [ ] JSON and CSV export
-- [ ] Search history with clear retention controls
-- [ ] Web dashboard
-- [ ] API documentation and usage examples
+## Later
+- [ ] Search history with retention and delete controls
+- [ ] Modular provider integrations with explicit opt-in
+- [ ] Container deployment and deployment guide
+- [ ] Accessibility and mobile UI improvements
 
 ## Safety requirements
-
-- [ ] Document source, scope, and limitations for every integration
-- [ ] Add rate limits before exposing the API publicly
-- [ ] Require explicit authorization for active network checks
-- [ ] Avoid doxxing, stalking, private-account enumeration, and unauthorized personal-data collection
+- Only public, consent-based data sources.
+- Active checks only for assets the operator owns or is authorized to assess.
+- Never expose API keys in the browser or commit secrets.
+- Avoid doxxing, stalking, private-account enumeration, and unauthorized personal-data collection.
+- Every external integration must document its data flow, terms, limits, and privacy implications.
