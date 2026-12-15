@@ -1,11 +1,22 @@
 const API_TOKEN_KEY="scopeforge.api-token.session.v1";
 const ACCOUNT_TOKEN_KEY="scopeforge.account-session.v1";
+function readCookie(name) {
+ const prefix = name + "=";
+ const item = document.cookie.split(";").map(value => value.trim()).find(value => value.startsWith(prefix));
+ return item ? decodeURIComponent(item.slice(prefix.length)) : "";
+}
+function csrfCookie() { return readCookie("scopeforge_csrf"); }
 function apiFetch(url, options={}) {
  const headers = new Headers(options.headers || {});
- let token = "";
- try { token = sessionStorage.getItem(ACCOUNT_TOKEN_KEY) || sessionStorage.getItem(API_TOKEN_KEY) || ""; } catch {}
- if (token) headers.set("Authorization", "Bearer " + token);
- return fetch(url, {...options, headers});
+ const csrf = csrfCookie();
+ const method = (options.method || "GET").toUpperCase();
+ if (csrf && ["POST","PUT","PATCH","DELETE"].includes(method)) headers.set("X-CSRF-Token", csrf);
+ if (!csrf) {
+  let token = "";
+  try { token = sessionStorage.getItem(API_TOKEN_KEY) || ""; } catch {}
+  if (token) headers.set("Authorization", "Bearer " + token);
+ }
+ return fetch(url, {...options, headers, credentials:"same-origin"});
 }
 const tokenInput=document.querySelector("#api-token");
 try { tokenInput.value=sessionStorage.getItem(API_TOKEN_KEY)||""; } catch {}
@@ -38,9 +49,7 @@ const historyNote=$("#history-note");
 const clearHistoryButton=$("#clear-history");
 const refreshHistoryButton=$("#refresh-history");
 let serverHistory=[];
-function historyToken(){
- try{return sessionStorage.getItem(ACCOUNT_TOKEN_KEY)||"";}catch{return "";}
-}
+function historyToken(){ return csrfCookie(); }
 function renderHistory(){
  historyList.replaceChildren();
  if(!historyToken()){
@@ -169,17 +178,17 @@ const passwordChangePanel = document.querySelector("#password-change");
 const currentPasswordInput = document.querySelector("#current-password");
 const newPasswordInput = document.querySelector("#new-password");
 const changePasswordButton = document.querySelector("#change-password");
-function setAccountToken(token) {
- try {
-  if (token) sessionStorage.setItem(ACCOUNT_TOKEN_KEY, token);
-  else sessionStorage.removeItem(ACCOUNT_TOKEN_KEY);
- } catch { accountNote.textContent = "Browser session storage is unavailable; sign-in cannot be retained."; }
+function setAccountToken(_token) {
+ // Account bearer tokens are no longer stored in browser storage; the server
+ // issues an HttpOnly session cookie and a separate readable CSRF cookie.
+ try { sessionStorage.removeItem(ACCOUNT_TOKEN_KEY); } catch {}
 }
 async function accountRequest(path, payload) {
  const response = await fetch(path, {
   method: "POST",
-  headers: {"Content-Type":"application/json"},
-  body: JSON.stringify(payload)
+  headers: {"Content-Type":"application/json", ...(csrfCookie() ? {"X-CSRF-Token":csrfCookie()} : {})},
+  body: JSON.stringify(payload),
+  credentials: "same-origin"
  });
  const data = await response.json();
  if (!response.ok) throw new Error(data.detail || "Account request failed.");
@@ -316,3 +325,38 @@ registerButton.addEventListener("click", async () => {
  }
 });
 
+
+accountLogout.addEventListener("click", async () => {
+ accountLogout.disabled = true;
+ try {
+  await accountRequest("/api/v1/auth/logout", {});
+  setAccountToken("");
+  serverHistory = [];
+  renderHistory();
+  sessionsPanel.hidden = true;
+  passwordChangePanel.hidden = true;
+  accountLogout.hidden = true;
+  accountNote.textContent = "Signed out successfully.";
+ } catch (error) {
+  accountNote.textContent = error.message;
+ } finally { accountLogout.disabled = false; }
+});
+
+async function restoreAccountSession() {
+ if (!csrfCookie()) return;
+ try {
+  const response = await apiFetch("/api/v1/auth/me");
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.detail || "Session expired.");
+  accountNote.textContent = "Signed in as " + data.user.username + ".";
+  accountLogout.hidden = false;
+  passwordChangePanel.hidden = false;
+  sessionsPanel.hidden = false;
+  await loadHistory();
+  await loadSessions();
+ } catch {
+  setAccountToken("");
+  accountNote.textContent = "Your session has expired. Please sign in again.";
+ }
+}
+restoreAccountSession();
