@@ -4,7 +4,7 @@
 
 ScopeForge is an open-source, modular toolkit for ethical research, network intelligence, domain analysis, and authorized security investigations.
 
-> **Status:** Early development (v0.9.0). The dashboard and API are being built incrementally. Automated CI is configured; check the Actions tab for the latest test result.
+> **Status:** v1.0.0 hardening in progress. The dashboard and API are being built incrementally. Automated tests and Docker image builds run in GitHub Actions.
 
 ## Current modules
 
@@ -29,6 +29,7 @@ ScopeForge is an open-source, modular toolkit for ethical research, network inte
 | Local activity history | Stores tool name, status and timestamp in browser storage only when explicitly enabled; no query or result content is saved. |
 | JSON/CSV reports | Downloads the latest module result as JSON or a spreadsheet-friendly CSV from the dashboard. |
 | API rate limiting | Limits API requests to 60 per client address per minute using an in-memory sliding window. |
+| Optional API bearer token | Protects API routes with a single-operator token configured through the environment; no account system or multi-user isolation is provided. |
 | Request audit events | Logs request ID, method, status and duration without logging client IP, URL, query or request body. |
 
 The responsive dashboard is served at `/`; interactive API documentation is at `/docs`, and the health endpoint is `/health`.
@@ -65,7 +66,19 @@ docker compose up --build
 
 Open `http://127.0.0.1:8000`. Stop it with `docker compose down`.
 
-The supplied Compose service uses a read-only root filesystem, drops Linux capabilities, enables `no-new-privileges`, and provides a temporary `/tmp`. GitHub Actions checks that the Docker image builds; the Compose service has not yet been runtime-tested on every host. The app currently has no user authentication, so keep it on a trusted local network and do not expose it directly to the public internet.
+The supplied Compose service uses a read-only root filesystem, drops Linux capabilities, enables `no-new-privileges`, and provides a temporary `/tmp`. GitHub Actions checks that the Docker image builds; the Compose service has not yet been runtime-tested on every host. The optional API bearer token is a single-operator access gate, not a user account system. Without `SCOPEFORGE_API_TOKEN`, API routes remain open for local development. Even with a token, keep the service on a trusted network until multi-user isolation and outbound network controls are implemented.
+
+## Optional API access token
+
+For a single-operator deployment, set a long random `SCOPEFORGE_API_TOKEN` value in the server environment. Generate one with:
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+The dashboard has an API token field. Paste the token supplied by the server administrator; it is held in the current browser tab's `sessionStorage` and sent in the `Authorization: Bearer` header. The server compares tokens in constant time and does not log them. The token is not stored in the repository.
+
+For Docker Compose, export `SCOPEFORGE_API_TOKEN` in the shell before running `docker compose up --build`. If the variable is unset, the API remains in open local-development mode. Do not mistake this single shared token for per-user authentication: it does not provide accounts, roles, or user-specific data isolation.
 
 ## Run tests
 
