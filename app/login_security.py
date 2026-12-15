@@ -21,9 +21,6 @@ class LoginAttemptLimiter:
         cutoff = now - self.window_seconds
         while failures and failures[0] <= cutoff:
             failures.popleft()
-        if not failures:
-            self._failures.pop(client_key, None)
-            return deque()
         return failures
 
     def retry_after(self, client_key: str) -> int:
