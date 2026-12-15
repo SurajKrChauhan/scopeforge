@@ -1,0 +1,7 @@
+services:
+  scopeforge:
+    build: .
+    container_name: scopeforge
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
