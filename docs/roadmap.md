@@ -43,7 +43,8 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Process-local login throttling (five failed attempts per IP per 15 minutes) with automated tests
 - [x] Authenticated password change with revocation of all previous sessions
 - [x] Account session listing with current-session indicator and account-scoped single/other-session revocation
-- [ ] Email verification, password reset and account recovery
+- [x] One-time password reset links with hashed tokens, 30-minute expiry, single-use enforcement, session revocation and configurable SMTP delivery
+- [ ] Email verification at registration
 - [ ] Modular provider integrations with explicit opt-in
 - [ ] Container deployment and deployment guide
 - [ ] Accessibility and mobile UI improvements
