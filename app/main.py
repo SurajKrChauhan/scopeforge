@@ -18,11 +18,12 @@ from app.modules.domain_security_report import build_domain_security_report
 from app.middleware import RateLimitAuditMiddleware, ApiTokenMiddleware
 from app import database
 from app.login_security import LoginAttemptLimiter
-from app.email_delivery import EmailDeliveryError, send_password_reset_email
+from app.email_delivery import EmailDeliveryError, send_password_reset_email, send_email_verification
 
 app=FastAPI(title="ScopeForge API",description="Ethical OSINT and reconnaissance toolkit API.",version="0.9.0")
 login_limiter = LoginAttemptLimiter(attempts=5, window_seconds=900)
 password_reset_limiter = LoginAttemptLimiter(attempts=3, window_seconds=900)
+email_verification_limiter = LoginAttemptLimiter(attempts=3, window_seconds=900)
 app.add_middleware(ApiTokenMiddleware)
 app.add_middleware(RateLimitAuditMiddleware, requests=60, window_seconds=60)
 STATIC_DIR=Path(__file__).parent/"static"
@@ -45,6 +46,7 @@ def _bearer_token(authorization: str | None) -> str:
     return token.strip()
 
 
+
 @app.post("/api/v1/auth/register", status_code=201, tags=["Account"])
 async def register_account(payload: dict):
     database.initialize_database()
@@ -54,10 +56,66 @@ async def register_account(payload: dict):
     if not all(isinstance(value, str) for value in (username, email, password)):
         raise HTTPException(status_code=400, detail="Username, email and password must be text.")
     try:
-        return {"user": database.create_user(username, email, password)}
+        user = database.create_user(username, email, password)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    verification = database.create_email_verification(user["id"])
+    if verification:
+        recipient, raw_token = verification
+        base_url = os.environ.get("SCOPEFORGE_PUBLIC_URL", "http://localhost:8000").strip().rstrip("/")
+        parsed = urlsplit(base_url)
+        if parsed.scheme not in {"https", "http"} or not parsed.netloc or parsed.username or parsed.password:
+            raise HTTPException(status_code=503, detail="Email verification URL is not configured safely.")
+        if parsed.scheme != "https" and parsed.hostname not in {"localhost", "127.0.0.1"}:
+            raise HTTPException(status_code=503, detail="Public email verification requires an HTTPS URL.")
+        verify_url = base_url + "/#verify_token=" + quote(raw_token, safe="")
+        try:
+            send_email_verification(recipient, verify_url)
+        except EmailDeliveryError:
+            pass
+    return {"status": "verification_required",
+            "user": {"username": user["username"], "email": user["email"]},
+            "message": "Account created. Check your email for a verification link before signing in."}
 
+
+@app.post("/api/v1/auth/email-verification/request", tags=["Account Verification"])
+async def request_email_verification(payload: dict, request: Request):
+    database.initialize_database()
+    client_key = request.client.host if request.client else "unknown"
+    retry_after = email_verification_limiter.retry_after(client_key)
+    if retry_after:
+        raise HTTPException(status_code=429, detail="Too many verification requests. Please wait.",
+                            headers={"Retry-After": str(retry_after)})
+    email = payload.get("email", "")
+    if not isinstance(email, str):
+        raise HTTPException(status_code=400, detail="Email must be text.")
+    email_verification_limiter.record_failure(client_key)
+    verification = database.create_email_verification_for_email(email)
+    if verification:
+        recipient, raw_token = verification
+        base_url = os.environ.get("SCOPEFORGE_PUBLIC_URL", "http://localhost:8000").strip().rstrip("/")
+        parsed = urlsplit(base_url)
+        safe_url = (parsed.scheme == "https" or
+                    (parsed.scheme == "http" and parsed.hostname in {"localhost", "127.0.0.1"}))
+        if parsed.scheme in {"https", "http"} and parsed.netloc and not parsed.username and not parsed.password and safe_url:
+            verify_url = base_url + "/#verify_token=" + quote(raw_token, safe="")
+            try:
+                send_email_verification(recipient, verify_url)
+            except EmailDeliveryError:
+                pass
+    return {"status": "if_unverified",
+            "message": "If the account exists and needs verification, an email will be sent."}
+
+
+@app.post("/api/v1/auth/email-verification/confirm", tags=["Account Verification"])
+async def confirm_email_verification(payload: dict):
+    database.initialize_database()
+    token = payload.get("token", "")
+    if not isinstance(token, str):
+        raise HTTPException(status_code=400, detail="Verification token must be text.")
+    if not database.consume_email_verification(token):
+        raise HTTPException(status_code=400, detail="Verification link is invalid, expired or already used.")
+    return {"status": "email_verified", "message": "Email verified. You can now sign in."}
 
 @app.post("/api/v1/auth/login", tags=["Account"])
 async def login_account(payload: dict, request: Request):
@@ -79,6 +137,8 @@ async def login_account(payload: dict, request: Request):
     if not user:
         login_limiter.record_failure(client_key)
         raise HTTPException(status_code=401, detail="Invalid username/email or password.")
+    if not user["email_verified"]:
+        raise HTTPException(status_code=403, detail="Verify your email address before signing in.")
     login_limiter.reset(client_key)
     return {"user": user, **database.create_session(user["id"])}
 
