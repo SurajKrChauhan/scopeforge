@@ -186,3 +186,68 @@ def test_login_endpoint_throttles_repeated_failures_and_allows_after_window_rese
     })
     assert allowed.status_code == 200
     login_limiter.reset("testclient")
+
+
+
+def test_password_change_revokes_all_old_sessions_and_returns_new_session(tmp_path, monkeypatch):
+    monkeypatch.setenv("SCOPEFORGE_DATABASE_PATH", str(tmp_path / "password-change.sqlite3"))
+    client = TestClient(app)
+    original_password = "a-very-long-test-password-123"
+    client.post("/api/v1/auth/register", json={
+        "username": "password_owner", "email": "password@example.com",
+        "password": original_password,
+    })
+    first = client.post("/api/v1/auth/login", json={
+        "identity": "password_owner", "password": original_password,
+    }).json()["access_token"]
+    second = client.post("/api/v1/auth/login", json={
+        "identity": "password@example.com", "password": original_password,
+    }).json()["access_token"]
+
+    changed = client.post(
+        "/api/v1/auth/change-password",
+        headers={"Authorization": f"Bearer {first}"},
+        json={
+            "current_password": original_password,
+            "new_password": "another-strong-password-456",
+        },
+    )
+    assert changed.status_code == 200
+    assert changed.json()["status"] == "password_changed"
+    replacement = changed.json()["access_token"]
+
+    assert client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {first}"}).status_code == 401
+    assert client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {second}"}).status_code == 401
+    assert client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {replacement}"}).status_code == 200
+
+    assert client.post("/api/v1/auth/login", json={
+        "identity": "password_owner", "password": original_password,
+    }).status_code == 401
+    assert client.post("/api/v1/auth/login", json={
+        "identity": "password_owner", "password": "another-strong-password-456",
+    }).status_code == 200
+
+
+def test_password_change_rejects_wrong_current_and_weak_new_password(tmp_path, monkeypatch):
+    monkeypatch.setenv("SCOPEFORGE_DATABASE_PATH", str(tmp_path / "password-change-errors.sqlite3"))
+    client = TestClient(app)
+    client.post("/api/v1/auth/register", json={
+        "username": "password_errors", "email": "errors@example.com",
+        "password": "a-very-long-test-password-123",
+    })
+    token = client.post("/api/v1/auth/login", json={
+        "identity": "password_errors", "password": "a-very-long-test-password-123",
+    }).json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    wrong = client.post("/api/v1/auth/change-password", headers=headers, json={
+        "current_password": "not-the-current-password",
+        "new_password": "another-strong-password-456",
+    })
+    assert wrong.status_code == 401
+    weak = client.post("/api/v1/auth/change-password", headers=headers, json={
+        "current_password": "a-very-long-test-password-123",
+        "new_password": "short",
+    })
+    assert weak.status_code == 400
+    assert client.get("/api/v1/auth/me", headers=headers).status_code == 200
