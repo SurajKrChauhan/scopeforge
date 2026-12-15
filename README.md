@@ -4,7 +4,7 @@
 
 ScopeForge is an open-source, modular toolkit for ethical research, network intelligence, domain analysis, and authorized security investigations.
 
-> **Status:** Early development (v0.4.0). The dashboard and API are being built incrementally. Automated CI is configured; check the Actions tab for the latest test result.
+> **Status:** Early development (v0.5.0). The dashboard and API are being built incrementally. Automated CI is configured; check the Actions tab for the latest test result.
 
 ## Current modules
 
@@ -20,7 +20,7 @@ ScopeForge is an open-source, modular toolkit for ethical research, network inte
 | Robots.txt inspector | Reads a public site's robots.txt and extracts declared sitemap URLs without crawling them. |
 | Domain registration (RDAP) | Retrieves public registration events, status and nameservers via rdap.org. |
 | Website metadata | Extracts title, description, author, canonical and Open Graph metadata from public HTTPS pages. |
-| File metadata | Inspects uploaded file name, size, basic signature and SHA-256 in memory; does not extract embedded EXIF. |
+| File metadata | Inspects uploaded file name, size, basic signature and SHA-256 in memory; does not extract embedded EXIF. |\n| JSON/CSV reports | Downloads the latest module result as JSON or a spreadsheet-friendly CSV from the dashboard. |\n| API rate limiting | Limits API requests to 60 per client address per minute using an in-memory sliding window. |\n| Request audit events | Logs request ID, method, status and duration without logging client IP, URL, query or request body. |
 
 The responsive dashboard is served at `/`; interactive API documentation is at `/docs`, and the health endpoint is `/health`.
 
@@ -58,7 +58,7 @@ GitHub Actions runs the test suite on pushes and pull requests to `main`.
 
 Web inspection accepts HTTPS URLs on standard port 443, rejects credentials and non-global IP destinations during DNS preflight, and does not follow redirects. DNS can change between preflight and connection (DNS rebinding); this is defense-in-depth, not a complete SSRF boundary. Run the service with outbound network restrictions or in an isolated environment if exposing it to untrusted users. Sitemap URLs are extracted but not fetched.
 
-## Privacy and data sources
+## API limits and audit privacy\n\n- API routes are limited to 60 requests per client address per minute. The limiter is in-memory, resets on restart, and is per process; it is not a shared production rate limiter for multi-worker deployments.\n- The client address is used transiently as the limiter key and is not written to logs. Do not rely on forwarded headers unless a trusted-proxy design is explicitly configured.\n- Structured audit events include request ID, method, response status and duration only. Request paths, query strings, request bodies and client addresses are deliberately excluded.\n- JSON and CSV reports are generated in the user's browser from the latest result. CSV cells are quoted and formula-like values are neutralized.\n\n## Privacy and data sources
 
 - RDAP lookups send the requested domain to the public rdap.org service and may be redirected to an authoritative registry. Returned registration data can be redacted or incomplete.
 - Website metadata inspection fetches the submitted public HTTPS page using the same restrictions as web inspection. Metadata is publisher-controlled and is not verified fact.
