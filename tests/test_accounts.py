@@ -63,3 +63,41 @@ def test_account_registration_rejects_duplicate_username(tmp_path, monkeypatch):
     assert client.post("/api/v1/auth/register", json=payload).status_code == 201
     duplicate = {**payload, "email": "another@example.com"}
     assert client.post("/api/v1/auth/register", json=duplicate).status_code == 400
+
+
+
+def test_tool_api_requires_account_session_and_history_is_user_scoped(tmp_path, monkeypatch):
+    monkeypatch.setenv("SCOPEFORGE_DATABASE_PATH", str(tmp_path / "accounts.sqlite3"))
+    client = TestClient(app)
+    assert client.get("/api/v1/dns/example.com").status_code == 401
+
+    def register_and_login(username, email):
+        client.post("/api/v1/auth/register", json={
+            "username": username, "email": email,
+            "password": "a-very-long-test-password-123",
+        })
+        response = client.post("/api/v1/auth/login", json={
+            "identity": username, "password": "a-very-long-test-password-123",
+        })
+        return response.json()["access_token"]
+
+    token_a = register_and_login("scope_user_a", "a@example.com")
+    token_b = register_and_login("scope_user_b", "b@example.com")
+    headers_a = {"Authorization": f"Bearer {token_a}"}
+    headers_b = {"Authorization": f"Bearer {token_b}"}
+
+    from app import database
+    user_a = database.get_user_for_token(token_a)
+    user_b = database.get_user_for_token(token_b)
+    database.add_activity(user_a["id"], "DNS Records", "success")
+    database.add_activity(user_b["id"], "IP Intelligence", "error")
+
+    history_a = client.get("/api/v1/history", headers=headers_a)
+    history_b = client.get("/api/v1/history", headers=headers_b)
+    assert [x["tool"] for x in history_a.json()["items"]] == ["DNS Records"]
+    assert [x["tool"] for x in history_b.json()["items"]] == ["IP Intelligence"]
+
+    foreign_id = history_b.json()["items"][0]["id"]
+    assert client.delete(f"/api/v1/history/{foreign_id}", headers=headers_a).status_code == 404
+    assert client.get("/api/v1/history", headers=headers_b).json()["items"]
+    assert client.get("/api/v1/dns/example.com", headers=headers_a).status_code != 401
