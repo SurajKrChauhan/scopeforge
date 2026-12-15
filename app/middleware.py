@@ -1,0 +1,108 @@
+"""Privacy-conscious API rate limiting and request audit middleware."""
+import asyncio
+import json
+import logging
+import math
+import time
+import uuid
+from collections import deque
+
+logger = logging.getLogger("scopeforge.audit")
+
+
+class RateLimitAuditMiddleware:
+    """Apply a per-client sliding-window limit to API routes.
+
+    Client addresses are used only as transient in-memory rate-limit keys.
+    They are never written to logs or persisted.
+    """
+
+    def __init__(self, app, requests: int = 60, window_seconds: int = 60):
+        self.app = app
+        self.requests = requests
+        self.window_seconds = window_seconds
+        self._hits = {}
+        self._lock = asyncio.Lock()
+        self._operations = 0
+
+    async def _allowed(self, client_key: str, now: float) -> tuple[bool, int]:
+        async with self._lock:
+            hits = self._hits.setdefault(client_key, deque())
+            cutoff = now - self.window_seconds
+            while hits and hits[0] <= cutoff:
+                hits.popleft()
+
+            if len(hits) >= self.requests:
+                retry_after = max(1, math.ceil(self.window_seconds - (now - hits[0])))
+                return False, retry_after
+
+            hits.append(now)
+            self._operations += 1
+            if self._operations % 256 == 0:
+                for key in list(self._hits):
+                    entries = self._hits[key]
+                    while entries and entries[0] <= cutoff:
+                        entries.popleft()
+                    if not entries:
+                        self._hits.pop(key, None)
+                if len(self._hits) > 10000:
+                    for key in list(self._hits)[: len(self._hits) - 10000]:
+                        self._hits.pop(key, None)
+            return True, 0
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or not scope.get("path", "").startswith("/api/"):
+            await self.app(scope, receive, send)
+            return
+
+        client = scope.get("client")
+        client_key = str(client[0]) if client else "unknown"
+        allowed, retry_after = await self._allowed(client_key, time.monotonic())
+        request_id = uuid.uuid4().hex
+        if not allowed:
+            body = json.dumps({
+                "detail": "API rate limit exceeded. Please wait before retrying.",
+                "request_id": request_id,
+            }).encode("utf-8")
+            response = {
+                "type": "http.response.start",
+                "status": 429,
+                "headers": [
+                    (b"content-type", b"application/json"),
+                    (b"content-length", str(len(body)).encode("ascii")),
+                    (b"retry-after", str(retry_after).encode("ascii")),
+                    (b"x-request-id", request_id.encode("ascii")),
+                ],
+            }
+            await send(response)
+            await send({"type": "http.response.body", "body": body})
+            logger.info("api_request_rejected", extra={
+                "event": "api_request_rejected",
+                "request_id": request_id,
+                "status_code": 429,
+                "method": scope.get("method", ""),
+            })
+            return
+
+        started = time.monotonic()
+        status_code = 500
+
+        async def audited_send(message):
+            nonlocal status_code
+            if message["type"] == "http.response.start":
+                status_code = message["status"]
+                headers = list(message.get("headers", []))
+                headers.append((b"x-request-id", request_id.encode("ascii")))
+                message = {**message, "headers": headers}
+            await send(message)
+
+        try:
+            await self.app(scope, receive, audited_send)
+        finally:
+            logger.info("api_request_complete", extra={
+                "event": "api_request_complete",
+                "request_id": request_id,
+                "method": scope.get("method", ""),
+                "status_code": status_code,
+                "duration_ms": round((time.monotonic() - started) * 1000, 2),
+            })
