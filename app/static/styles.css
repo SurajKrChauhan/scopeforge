@@ -54,3 +54,12 @@
 .session-details strong{font-size:11px}
 .session-details small{font:9px/1.5 'DM Mono';color:var(--muted);overflow-wrap:anywhere}
 @media(max-width:520px){.sessions-heading{align-items:flex-start;flex-direction:column}.session-row{align-items:flex-start}.session-details small{font-size:8px}}
+
+
+#forgot-password{grid-column:1/-1;justify-self:start;border:0;background:transparent;color:#b7aaff;padding:5px 0;font:600 11px Manrope;cursor:pointer}
+#account-recovery{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 12px;padding:12px;border:1px solid var(--line);border-radius:10px;background:#0b1223}
+#account-recovery[hidden]{display:none}
+#account-recovery strong,#recovery-note{grid-column:1/-1;font-size:12px}
+#account-recovery button{border:1px solid var(--line);background:#1b2844;color:#e4e0ff;padding:10px 12px;border-radius:9px;font:600 11px Manrope;cursor:pointer}
+#recovery-note{color:var(--muted);line-height:1.5}
+@media(max-width:520px){#account-recovery{grid-template-columns:1fr}}
