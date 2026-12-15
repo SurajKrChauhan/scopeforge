@@ -33,3 +33,6 @@
 #account-form button[type="submit"]{background:linear-gradient(100deg,#7967e9,#398da9);border:0}
 #account-note{grid-column:1/-1}
 @media(max-width:520px){#account-form{grid-template-columns:1fr}}
+
+.history-heading .clear-history{margin:0}
+.history-panel .history-note{margin:12px 0}
