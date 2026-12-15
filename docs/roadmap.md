@@ -32,6 +32,7 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Compare DNS answers across Cloudflare and Google DoH
 - [x] Passive certificate-transparency subdomain discovery (no active scanning)
 - [x] Point-in-time TLS certificate expiry summary
+- [x] Combined domain security posture report with partial-result handling
 
 ## Later
 - [x] Opt-in browser-local activity history with individual delete and clear-all controls (metadata only; no query/result content)
