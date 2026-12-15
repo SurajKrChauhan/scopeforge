@@ -99,6 +99,16 @@ Account API:
 
 This is an early account foundation, not yet a complete production identity system: email verification, password reset, CSRF/browser-cookie sessions, account recovery and roles are not implemented. Signed-in users can change their password after confirming the current password; all existing sessions are revoked and a fresh session token is returned to the current device. Login currently limits each connecting IP to five failed attempts per 15-minute window. The limiter is process-local, resets on restart and is not shared across workers or instances; use a trusted edge rate limiter before public deployment. Signed-in account sessions authorize tool APIs and private activity-history endpoints. Public self-registration is enabled; do not expose an unaudited instance to the public internet.
 
+## Account session management
+
+- Signed-in users can list their own active sessions, with the current session clearly identified.
+- Users can revoke one other active session or sign out all other sessions while keeping the current session alive.
+- Session listings expose only numeric session ID and creation/expiry timestamps; bearer tokens and token hashes are never returned.
+- Session revocation is scoped to the authenticated account in the database query; cross-account session IDs return not found.
+- No IP address, user-agent string or device fingerprint is stored for session identification.
+
+These controls improve account visibility but do not replace email verification, password recovery, secure cookie-based sessions, CSRF protection or a production security audit.
+
 ## Run tests
 
 ```bash
