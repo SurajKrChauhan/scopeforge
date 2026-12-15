@@ -55,6 +55,18 @@ uvicorn app.main:app --reload
 
 Open [http://127.0.0.1:8000](http://127.0.0.1:8000) for the dashboard or [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) for API docs.
 
+## Run with Docker Compose
+
+Docker is optional for local development. If Docker is installed, start the app with:
+
+```bash
+docker compose up --build
+```
+
+Open `http://127.0.0.1:8000`. Stop it with `docker compose down`.
+
+The supplied Compose service uses a read-only root filesystem, drops Linux capabilities, enables `no-new-privileges`, and provides a temporary `/tmp`. GitHub Actions checks that the Docker image builds; the Compose service has not yet been runtime-tested on every host. The app currently has no user authentication, so keep it on a trusted local network and do not expose it directly to the public internet.
+
 ## Run tests
 
 ```bash
