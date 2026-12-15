@@ -131,6 +131,10 @@ const accountNote = document.querySelector("#account-note");
 const accountIdentity = document.querySelector("#account-identity");
 const accountPassword = document.querySelector("#account-password");
 const accountLogout = document.querySelector("#account-logout");
+const passwordChangePanel = document.querySelector("#password-change");
+const currentPasswordInput = document.querySelector("#current-password");
+const newPasswordInput = document.querySelector("#new-password");
+const changePasswordButton = document.querySelector("#change-password");
 function setAccountToken(token) {
  try {
   if (token) sessionStorage.setItem(ACCOUNT_TOKEN_KEY, token);
@@ -200,6 +204,41 @@ registerButton.addEventListener("click", async () => {
   accountNote.textContent = error.message;
  } finally {
   registerButton.disabled = false;
+ }
+});
+
+
+changePasswordButton.addEventListener("click", async () => {
+ const current_password = currentPasswordInput.value;
+ const new_password = newPasswordInput.value;
+ if (!current_password || !new_password) {
+  accountNote.textContent = "Enter both your current and new password.";
+  return;
+ }
+ let token = "";
+ try { token = sessionStorage.getItem(ACCOUNT_TOKEN_KEY) || ""; } catch {}
+ if (!token) {
+  accountNote.textContent = "Please sign in again before changing your password.";
+  return;
+ }
+ changePasswordButton.disabled = true;
+ accountNote.textContent = "Updating password and signing out other sessions…";
+ try {
+  const response = await fetch("/api/v1/auth/change-password", {
+   method: "POST",
+   headers: {"Content-Type":"application/json", "Authorization":"Bearer " + token},
+   body: JSON.stringify({current_password, new_password})
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.detail || "Password change failed.");
+  setAccountToken(data.access_token);
+  currentPasswordInput.value = "";
+  newPasswordInput.value = "";
+  accountNote.textContent = "Password updated. Other active sessions have been signed out.";
+ } catch (error) {
+  accountNote.textContent = error.message;
+ } finally {
+  changePasswordButton.disabled = false;
  }
 });
 
