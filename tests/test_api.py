@@ -28,14 +28,22 @@ def test_domain_report_endpoint_returns_combined_report(monkeypatch):
         }
 
     monkeypatch.setattr(main, "build_domain_security_report", fake_report)
-    response = client.get("/api/v1/report/domain/example.com")
+    monkeypatch.setenv("SCOPEFORGE_API_TOKEN", "scopeforge-test-token-32-chars-minimum")
+    response = client.get(
+        "/api/v1/report/domain/example.com",
+        headers={"Authorization": "Bearer scopeforge-test-token-32-chars-minimum"},
+    )
     assert response.status_code == 200
     assert response.json()["domain"] == "example.com"
     assert response.json()["summary"]["status"] == "no_findings"
 
 
-def test_domain_report_endpoint_rejects_invalid_domain():
-    response = client.get("/api/v1/report/domain/not_a_domain")
+def test_domain_report_endpoint_rejects_invalid_domain(monkeypatch):
+    monkeypatch.setenv("SCOPEFORGE_API_TOKEN", "scopeforge-test-token-32-chars-minimum")
+    response = client.get(
+        "/api/v1/report/domain/not_a_domain",
+        headers={"Authorization": "Bearer scopeforge-test-token-32-chars-minimum"},
+    )
     assert response.status_code == 400
 
 def test_configured_api_token_protects_api_but_not_health(monkeypatch):
