@@ -109,7 +109,7 @@ def test_tool_requests_are_saved_to_the_signed_in_users_history(tmp_path, monkey
     from app import main
     client = TestClient(app)
 
-    async def fake_dns(hostname):
+    def fake_dns(hostname):
         return {"hostname": hostname, "records": {"A": ["192.0.2.10"]}}
 
     monkeypatch.setattr(main, "lookup_dns", fake_dns)
