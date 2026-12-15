@@ -101,3 +101,31 @@ def test_tool_api_requires_account_session_and_history_is_user_scoped(tmp_path, 
     assert client.delete(f"/api/v1/history/{foreign_id}", headers=headers_a).status_code == 404
     assert client.get("/api/v1/history", headers=headers_b).json()["items"]
     assert client.get("/api/v1/dns/example.com", headers=headers_a).status_code != 401
+
+
+
+def test_tool_requests_are_saved_to_the_signed_in_users_history(tmp_path, monkeypatch):
+    monkeypatch.setenv("SCOPEFORGE_DATABASE_PATH", str(tmp_path / "activity.sqlite3"))
+    from app import main
+    client = TestClient(app)
+
+    async def fake_dns(hostname):
+        return {"hostname": hostname, "records": {"A": ["192.0.2.10"]}}
+
+    monkeypatch.setattr(main, "lookup_dns", fake_dns)
+    client.post("/api/v1/auth/register", json={
+        "username": "history_user", "email": "history@example.com",
+        "password": "a-very-long-test-password-123",
+    })
+    login = client.post("/api/v1/auth/login", json={
+        "identity": "history_user", "password": "a-very-long-test-password-123",
+    })
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    response = client.get("/api/v1/dns/example.com", headers=headers)
+    assert response.status_code == 200
+    history = client.get("/api/v1/history", headers=headers)
+    assert history.status_code == 200
+    assert history.json()["items"][0]["tool"] == "DNS Records"
+    assert history.json()["items"][0]["status"] == "success"
+    assert "example.com" not in str(history.json())
