@@ -42,6 +42,7 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Add dashboard controls to view, refresh, delete and clear account history
 - [x] Process-local login throttling (five failed attempts per IP per 15 minutes) with automated tests
 - [x] Authenticated password change with revocation of all previous sessions
+- [x] Account session listing with current-session indicator and account-scoped single/other-session revocation
 - [ ] Email verification, password reset and account recovery
 - [ ] Modular provider integrations with explicit opt-in
 - [ ] Container deployment and deployment guide
