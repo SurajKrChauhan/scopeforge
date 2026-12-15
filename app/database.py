@@ -1,0 +1,160 @@
+"""SQLite persistence and password/session primitives for ScopeForge accounts."""
+import hashlib
+import hmac
+import os
+import re
+import secrets
+import sqlite3
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+USERNAME_RE = re.compile(r"^[a-zA-Z0-9_.-]{3,32}$")
+EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
+SESSION_DAYS = 7
+SCRYPT_N = 2**14
+
+
+def database_path() -> Path:
+    configured = os.environ.get("SCOPEFORGE_DATABASE_PATH", "data/scopeforge.db")
+    return Path(configured)
+
+
+def connect() -> sqlite3.Connection:
+    path = database_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    connection = sqlite3.connect(path, timeout=10)
+    connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA foreign_keys = ON")
+    connection.execute("PRAGMA busy_timeout = 10000")
+    return connection
+
+
+def initialize_database() -> None:
+    with connect() as db:
+        db.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                username TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                email TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                password_hash TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS sessions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                token_hash TEXT NOT NULL UNIQUE,
+                created_at TEXT NOT NULL,
+                expires_at TEXT NOT NULL,
+                revoked_at TEXT
+            );
+            CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
+            CREATE INDEX IF NOT EXISTS idx_sessions_expires_at ON sessions(expires_at);
+            CREATE TABLE IF NOT EXISTS activity_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                tool TEXT NOT NULL,
+                status TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_activity_user_created
+                ON activity_history(user_id, created_at DESC);
+            """
+        )
+
+
+def _utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _hash_password(password: str, salt: bytes | None = None) -> str:
+    salt = salt or secrets.token_bytes(16)
+    derived = hashlib.scrypt(password.encode("utf-8"), salt=salt, n=SCRYPT_N, r=8, p=1)
+    return "scrypt$" + str(SCRYPT_N) + "$" + salt.hex() + "$" + derived.hex()
+
+
+def _verify_password(password: str, encoded: str) -> bool:
+    try:
+        algorithm, cost, salt_hex, digest_hex = encoded.split("$", 3)
+        if algorithm != "scrypt" or int(cost) != SCRYPT_N:
+            return False
+        expected = bytes.fromhex(digest_hex)
+        actual = hashlib.scrypt(
+            password.encode("utf-8"), salt=bytes.fromhex(salt_hex),
+            n=SCRYPT_N, r=8, p=1, dklen=len(expected)
+        )
+        return hmac.compare_digest(actual, expected)
+    except (ValueError, TypeError):
+        return False
+
+
+def create_user(username: str, email: str, password: str) -> dict:
+    username = username.strip()
+    email = email.strip().lower()
+    if not USERNAME_RE.fullmatch(username):
+        raise ValueError("Username must be 3–32 characters using letters, numbers, dot, underscore or hyphen.")
+    if not EMAIL_RE.fullmatch(email) or len(email) > 254:
+        raise ValueError("Enter a valid email address.")
+    if len(password) < 12 or len(password) > 256:
+        raise ValueError("Password must be between 12 and 256 characters.")
+    now = _utc_now().isoformat()
+    try:
+        with connect() as db:
+            cursor = db.execute(
+                "INSERT INTO users(username,email,password_hash,created_at) VALUES(?,?,?,?)",
+                (username, email, _hash_password(password), now),
+            )
+            user_id = cursor.lastrowid
+    except sqlite3.IntegrityError as exc:
+        raise ValueError("That username or email is already registered.") from exc
+    return {"id": user_id, "username": username, "email": email, "created_at": now}
+
+
+def authenticate_user(identity: str, password: str) -> dict | None:
+    with connect() as db:
+        row = db.execute(
+            "SELECT * FROM users WHERE username = ? COLLATE NOCASE OR email = ? COLLATE NOCASE",
+            (identity.strip(), identity.strip()),
+        ).fetchone()
+    if not row or not _verify_password(password, row["password_hash"]):
+        return None
+    return {"id": row["id"], "username": row["username"], "email": row["email"]}
+
+
+def create_session(user_id: int) -> dict:
+    raw_token = secrets.token_urlsafe(32)
+    now = _utc_now()
+    expires = now + timedelta(days=SESSION_DAYS)
+    token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
+    with connect() as db:
+        db.execute(
+            "INSERT INTO sessions(user_id,token_hash,created_at,expires_at) VALUES(?,?,?,?)",
+            (user_id, token_hash, now.isoformat(), expires.isoformat()),
+        )
+    return {"access_token": raw_token, "token_type": "bearer", "expires_in": SESSION_DAYS * 86400}
+
+
+def get_user_for_token(token: str) -> dict | None:
+    if not token or len(token) > 512:
+        return None
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    now = _utc_now().isoformat()
+    with connect() as db:
+        row = db.execute(
+            """SELECT users.id, users.username, users.email
+               FROM sessions JOIN users ON users.id = sessions.user_id
+               WHERE sessions.token_hash = ? AND sessions.revoked_at IS NULL
+                 AND sessions.expires_at > ?""",
+            (token_hash, now),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def revoke_session(token: str) -> bool:
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    with connect() as db:
+        cursor = db.execute(
+            "UPDATE sessions SET revoked_at = ? WHERE token_hash = ? AND revoked_at IS NULL",
+            (_utc_now().isoformat(), token_hash),
+        )
+    return cursor.rowcount > 0
