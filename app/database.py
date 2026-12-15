@@ -11,6 +11,7 @@ from pathlib import Path
 USERNAME_RE = re.compile(r"^[a-zA-Z0-9_.-]{3,32}$")
 EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 SESSION_DAYS = 7
+PASSWORD_RESET_MINUTES = 30
 SCRYPT_N = 2**14
 
 
@@ -50,6 +51,16 @@ def initialize_database() -> None:
             );
             CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
             CREATE INDEX IF NOT EXISTS idx_sessions_expires_at ON sessions(expires_at);
+            CREATE TABLE IF NOT EXISTS password_reset_tokens (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                token_hash TEXT NOT NULL UNIQUE,
+                created_at TEXT NOT NULL,
+                expires_at TEXT NOT NULL,
+                used_at TEXT
+            );
+            CREATE INDEX IF NOT EXISTS idx_password_reset_user
+                ON password_reset_tokens(user_id, expires_at);
             CREATE TABLE IF NOT EXISTS activity_history (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -274,3 +285,64 @@ def clear_activity(user_id: int) -> int:
     with connect() as db:
         cursor = db.execute("DELETE FROM activity_history WHERE user_id = ?", (user_id,))
     return cursor.rowcount
+
+
+def create_password_reset(email: str) -> tuple[str, str] | None:
+    """Create a single-use, short-lived reset token; return recipient and raw token."""
+    normalized = email.strip().lower()
+    if not normalized or len(normalized) > 254:
+        return None
+    raw_token = secrets.token_urlsafe(32)
+    token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
+    now = _utc_now()
+    expires = now + timedelta(minutes=PASSWORD_RESET_MINUTES)
+    with connect() as db:
+        user = db.execute(
+            "SELECT id, email FROM users WHERE email = ? COLLATE NOCASE",
+            (normalized,),
+        ).fetchone()
+        if not user:
+            return None
+        db.execute(
+            "UPDATE password_reset_tokens SET used_at = ? WHERE user_id = ? AND used_at IS NULL",
+            (now.isoformat(), user["id"]),
+        )
+        db.execute(
+            """INSERT INTO password_reset_tokens(user_id, token_hash, created_at, expires_at)
+               VALUES(?,?,?,?)""",
+            (user["id"], token_hash, now.isoformat(), expires.isoformat()),
+        )
+    return user["email"], raw_token
+
+
+def consume_password_reset(token: str, new_password: str) -> bool:
+    """Atomically consume a valid reset token, change password and revoke all sessions."""
+    if not isinstance(new_password, str) or len(new_password) < 12 or len(new_password) > 256:
+        raise ValueError("New password must be between 12 and 256 characters.")
+    if not isinstance(token, str) or not token or len(token) > 512:
+        return False
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    now = _utc_now().isoformat()
+    encoded = _hash_password(new_password)
+    with connect() as db:
+        row = db.execute(
+            """SELECT id, user_id FROM password_reset_tokens
+               WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?""",
+            (token_hash, now),
+        ).fetchone()
+        if not row:
+            return False
+        db.execute("UPDATE users SET password_hash = ? WHERE id = ?", (encoded, row["user_id"]))
+        db.execute(
+            "UPDATE password_reset_tokens SET used_at = ? WHERE id = ? AND used_at IS NULL",
+            (now, row["id"]),
+        )
+        db.execute(
+            "UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL",
+            (now, row["user_id"]),
+        )
+        db.execute(
+            "UPDATE password_reset_tokens SET used_at = ? WHERE user_id = ? AND used_at IS NULL",
+            (now, row["user_id"]),
+        )
+    return True
