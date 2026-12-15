@@ -265,6 +265,30 @@ def _account_user(request: Request) -> dict:
     return user
 
 
+@app.get("/api/v1/auth/sessions", tags=["Account"])
+async def get_account_sessions(request: Request, authorization: str | None = Header(default=None)):
+    database.initialize_database()
+    user = _account_user(request)
+    token = _bearer_token(authorization)
+    return {"items": database.list_sessions(user["id"], token)}
+
+
+@app.delete("/api/v1/auth/sessions/{session_id}", tags=["Account"])
+async def revoke_account_session(session_id: int, request: Request):
+    database.initialize_database()
+    user = _account_user(request)
+    if not database.revoke_session_by_id(user["id"], session_id):
+        raise HTTPException(status_code=404, detail="Active session not found for this account.")
+    return {"revoked": True}
+
+
+@app.post("/api/v1/auth/sessions/revoke-others", tags=["Account"])
+async def revoke_other_account_sessions(request: Request, authorization: str | None = Header(default=None)):
+    database.initialize_database()
+    user = _account_user(request)
+    token = _bearer_token(authorization)
+    return {"revoked": database.revoke_other_sessions(user["id"], token)}
+
 @app.get("/api/v1/history", tags=["Account"])
 async def get_account_history(request: Request, limit: int = 50):
     database.initialize_database()
