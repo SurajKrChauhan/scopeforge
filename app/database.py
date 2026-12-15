@@ -158,3 +158,53 @@ def revoke_session(token: str) -> bool:
             (_utc_now().isoformat(), token_hash),
         )
     return cursor.rowcount > 0
+
+
+def add_activity(user_id: int, tool: str, status: str) -> dict:
+    """Persist only a tool label and outcome; never store submitted targets or results."""
+    allowed_status = {"success", "error"}
+    if status not in allowed_status:
+        raise ValueError("Activity status must be success or error.")
+    tool = str(tool).strip()[:80] or "Unknown tool"
+    created_at = _utc_now().isoformat()
+    with connect() as db:
+        cursor = db.execute(
+            "INSERT INTO activity_history(user_id,tool,status,created_at) VALUES(?,?,?,?)",
+            (user_id, tool, status, created_at),
+        )
+        db.execute(
+            """DELETE FROM activity_history
+               WHERE user_id = ? AND id NOT IN (
+                   SELECT id FROM activity_history WHERE user_id = ?
+                   ORDER BY created_at DESC, id DESC LIMIT 1000
+               )""",
+            (user_id, user_id),
+        )
+        activity_id = cursor.lastrowid
+    return {"id": activity_id, "tool": tool, "status": status, "created_at": created_at}
+
+
+def list_activity(user_id: int, limit: int = 50) -> list[dict]:
+    limit = max(1, min(int(limit), 100))
+    with connect() as db:
+        rows = db.execute(
+            """SELECT id, tool, status, created_at FROM activity_history
+               WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT ?""",
+            (user_id, limit),
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def delete_activity(user_id: int, activity_id: int) -> bool:
+    with connect() as db:
+        cursor = db.execute(
+            "DELETE FROM activity_history WHERE id = ? AND user_id = ?",
+            (activity_id, user_id),
+        )
+    return cursor.rowcount > 0
+
+
+def clear_activity(user_id: int) -> int:
+    with connect() as db:
+        cursor = db.execute("DELETE FROM activity_history WHERE user_id = ?", (user_id,))
+    return cursor.rowcount
