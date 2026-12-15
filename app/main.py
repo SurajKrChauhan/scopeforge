@@ -1,5 +1,5 @@
 """ScopeForge FastAPI application."""
-from fastapi import FastAPI, HTTPException, UploadFile, File
+from fastapi import FastAPI, HTTPException, UploadFile, File, Header
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
@@ -14,6 +14,7 @@ from app.modules.email_domain_security import analyze_email_domain_security
 from app.modules.network_intelligence import check_dns_propagation, discover_passive_subdomains, inspect_certificate_expiry
 from app.modules.domain_security_report import build_domain_security_report
 from app.middleware import RateLimitAuditMiddleware, ApiTokenMiddleware
+from app import database
 
 app=FastAPI(title="ScopeForge API",description="Ethical OSINT and reconnaissance toolkit API.",version="0.9.0")
 app.add_middleware(ApiTokenMiddleware)
@@ -29,6 +30,60 @@ async def root():
 @app.get("/health",tags=["System"])
 async def health():
     return {"status":"ok","project":"ScopeForge","version":app.version}
+
+
+def _bearer_token(authorization: str | None) -> str:
+    scheme, separator, token = (authorization or "").partition(" ")
+    if scheme.lower() != "bearer" or not separator or not token.strip():
+        raise HTTPException(status_code=401, detail="A valid account bearer token is required.")
+    return token.strip()
+
+
+@app.post("/api/v1/auth/register", status_code=201, tags=["Account"])
+async def register_account(payload: dict):
+    database.initialize_database()
+    username = payload.get("username", "")
+    email = payload.get("email", "")
+    password = payload.get("password", "")
+    if not all(isinstance(value, str) for value in (username, email, password)):
+        raise HTTPException(status_code=400, detail="Username, email and password must be text.")
+    try:
+        return {"user": database.create_user(username, email, password)}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/auth/login", tags=["Account"])
+async def login_account(payload: dict):
+    database.initialize_database()
+    identity = payload.get("identity", "")
+    password = payload.get("password", "")
+    if not isinstance(identity, str) or not isinstance(password, str):
+        raise HTTPException(status_code=400, detail="Identity and password must be text.")
+    user = database.authenticate_user(identity, password)
+    if not user:
+        raise HTTPException(status_code=401, detail="Invalid username/email or password.")
+    return {"user": user, **database.create_session(user["id"])}
+
+
+@app.get("/api/v1/auth/me", tags=["Account"])
+async def current_account(authorization: str | None = Header(default=None)):
+    database.initialize_database()
+    token = _bearer_token(authorization)
+    user = database.get_user_for_token(token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Account session is invalid or expired.")
+    return {"user": user}
+
+
+@app.post("/api/v1/auth/logout", tags=["Account"])
+async def logout_account(authorization: str | None = Header(default=None)):
+    database.initialize_database()
+    token = _bearer_token(authorization)
+    if not database.revoke_session(token):
+        raise HTTPException(status_code=401, detail="Account session is invalid or already revoked.")
+    return {"status": "logged_out"}
+
 
 @app.get("/api/v1/ip/{address}",tags=["IP Intelligence"])
 async def ip_lookup(address:str):
