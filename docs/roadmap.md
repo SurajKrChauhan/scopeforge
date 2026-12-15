@@ -44,7 +44,7 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Authenticated password change with revocation of all previous sessions
 - [x] Account session listing with current-session indicator and account-scoped single/other-session revocation
 - [x] One-time password reset links with hashed tokens, 30-minute expiry, single-use enforcement, session revocation and configurable SMTP delivery
-- [ ] Email verification at registration
+- [x] Registration email verification with hashed one-time tokens, 24-hour expiry, resend invalidation and login gating
 - [ ] Modular provider integrations with explicit opt-in
 - [ ] Container deployment and deployment guide
 - [ ] Accessibility and mobile UI improvements
