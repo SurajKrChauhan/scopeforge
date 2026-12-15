@@ -38,6 +38,12 @@ class ProviderSettings:
     timeout_seconds: float = 8.0
     max_response_bytes: int = 1_000_000
 
+    def __post_init__(self) -> None:
+        if self.timeout_seconds <= 0 or self.timeout_seconds > 60:
+            raise ValueError("Provider timeout must be greater than 0 and at most 60 seconds.")
+        if self.max_response_bytes < 1 or self.max_response_bytes > 5_000_000:
+            raise ValueError("Provider response limit must be between 1 byte and 5 MB.")
+
     @classmethod
     def from_env(
         cls,
