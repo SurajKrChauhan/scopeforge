@@ -8,9 +8,9 @@ from app.main import app, password_reset_limiter, login_limiter
 def _prepare_client(tmp_path, monkeypatch, filename="recovery.sqlite3"):
     monkeypatch.setenv("SCOPEFORGE_DATABASE_PATH", str(tmp_path / filename))
     monkeypatch.setenv("SCOPEFORGE_PUBLIC_URL", "https://scopeforge.example")
-    password_reset_limiter.reset("testclient")
-    login_limiter.reset("testclient")
-    client = TestClient(app)
+    password_reset_limiter.reset("192.0.2.201")
+    login_limiter.reset("192.0.2.201")
+    client = TestClient(app, client=("192.0.2.201", 1234))
     password = "a-very-long-test-password-123"
     assert client.post("/api/v1/auth/register", json={
         "username": "recover_user", "email": "recover@example.com", "password": password,
@@ -50,7 +50,7 @@ def test_password_reset_sends_one_time_link_and_revokes_old_sessions(tmp_path, m
     assert client.get("/api/v1/auth/me", headers={
         "Authorization": f"Bearer {old_session}",
     }).status_code == 401
-    login_limiter.reset("testclient")
+    login_limiter.reset("192.0.2.201")
     assert client.post("/api/v1/auth/login", json={
         "identity": "recover_user", "password": old_password,
     }).status_code == 401
