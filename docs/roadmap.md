@@ -35,12 +35,11 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Combined domain security posture report with partial-result handling
 
 ## Later
-- [x] Opt-in browser-local activity history with individual delete and clear-all controls (metadata only; no query/result content)
+- [x] Legacy opt-in browser-local history (metadata only; superseded by account history)
 - [x] SQLite account/session foundation with scrypt password hashing and hashed, expiring bearer sessions
 - [x] Require account sessions for tool APIs; retain optional operator token
 - [x] Add SQLite-backed per-user activity history with individual delete, clear-all and 1,000-entry cap
-- [ ] Add browser dashboard controls for viewing and managing server-side account history
-- [ ] SQLite-backed per-user activity history endpoints and retention controls
+- [x] Add dashboard controls to view, refresh, delete and clear account history
 - [ ] Email verification, password reset and account recovery
 - [ ] Modular provider integrations with explicit opt-in
 - [ ] Container deployment and deployment guide
