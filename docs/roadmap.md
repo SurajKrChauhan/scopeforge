@@ -27,6 +27,7 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Browser-based JSON and CSV report downloads
 - [x] Website metadata extraction for public HTTPS pages
 - [x] In-memory API rate limiting (60 requests per client per minute)
+- [x] Bounded API request bodies (1 MiB default; bounded multipart envelope) and explicit 5 MiB file upload limit with 413 responses
 - [x] Privacy-safe structured request audit events
 
 - [x] Compare DNS answers across Cloudflare and Google DoH
