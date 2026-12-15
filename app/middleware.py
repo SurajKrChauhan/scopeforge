@@ -137,11 +137,44 @@ class ApiTokenMiddleware:
         authorization = headers.get(b"authorization", b"").decode("latin-1")
         scheme, _, supplied = authorization.partition(" ")
         supplied = supplied.strip() if scheme.lower() == "bearer" else ""
+        database.initialize_database()
         user = database.get_user_for_token(supplied) if supplied else None
 
         if user:
             scope.setdefault("state", {})["user"] = user
-            await self.app(scope, receive, send)
+            status_code = 500
+
+            async def capture_status(message):
+                nonlocal status_code
+                if message["type"] == "http.response.start":
+                    status_code = message["status"]
+                await send(message)
+
+            try:
+                await self.app(scope, receive, capture_status)
+            finally:
+                if not path.startswith("/api/v1/auth/") and not path.startswith("/api/v1/history"):
+                    tool_prefixes = (
+                        ("/api/v1/ip/", "Public IP Intelligence"),
+                        ("/api/v1/dns/", "DNS Records"),
+                        ("/api/v1/reverse-dns/", "Reverse DNS"),
+                        ("/api/v1/tls/", "TLS Certificate Inspector"),
+                        ("/api/v1/analyze/password", "Password Strength"),
+                        ("/api/v1/analyze/email-headers", "Email Header Parser"),
+                        ("/api/v1/analyze/file-metadata", "File Metadata"),
+                        ("/api/v1/web/security-headers", "HTTP Security Headers"),
+                        ("/api/v1/web/robots", "Robots.txt Inspector"),
+                        ("/api/v1/web/metadata", "Website Metadata"),
+                        ("/api/v1/domain/registration/", "Domain Registration"),
+                        ("/api/v1/domain/email-security/", "Email Domain Security"),
+                        ("/api/v1/network/dns-propagation/", "DNS Propagation Check"),
+                        ("/api/v1/network/subdomains/", "Passive Subdomain Discovery"),
+                        ("/api/v1/network/certificate-expiry/", "Certificate Expiry"),
+                        ("/api/v1/report/domain/", "Domain Security Report"),
+                    )
+                    tool = next((name for prefix, name in tool_prefixes if path.startswith(prefix)), None)
+                    if tool:
+                        database.add_activity(user["id"], tool, "success" if status_code < 400 else "error")
             return
 
         expected = os.environ.get("SCOPEFORGE_API_TOKEN", "").strip()
