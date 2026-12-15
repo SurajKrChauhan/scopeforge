@@ -23,3 +23,9 @@ env/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local SQLite database files
+data/
+*.sqlite3
+*.sqlite3-shm
+*.sqlite3-wal
