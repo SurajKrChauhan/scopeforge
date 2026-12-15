@@ -97,7 +97,7 @@ Account API:
 - `POST /api/v1/auth/logout` with the same bearer header.
 - `POST /api/v1/auth/change-password` with `current_password` and `new_password`; successful changes revoke every existing session and return a fresh bearer token.
 
-This is an early account foundation, not yet a complete production identity system: email verification, CSRF/browser-cookie sessions and roles are not implemented. Password recovery is available when SMTP delivery is configured. Signed-in users can change their password after confirming the current password; all existing sessions are revoked and a fresh session token is returned to the current device. Login currently limits each connecting IP to five failed attempts per 15-minute window. The limiter is process-local, resets on restart and is not shared across workers or instances; use a trusted edge rate limiter before public deployment. Signed-in account sessions authorize tool APIs and private activity-history endpoints. Public self-registration is enabled; do not expose an unaudited instance to the public internet.
+This is an early account foundation, not yet a complete production identity system: CSRF/browser-cookie sessions and roles are not implemented. New registrations require email verification before login; existing accounts created before this migration are grandfathered as verified. Password recovery is available when SMTP delivery is configured. Signed-in users can change their password after confirming the current password; all existing sessions are revoked and a fresh session token is returned to the current device. Login currently limits each connecting IP to five failed attempts per 15-minute window. The limiter is process-local, resets on restart and is not shared across workers or instances; use a trusted edge rate limiter before public deployment. Signed-in account sessions authorize tool APIs and private activity-history endpoints. Public self-registration is enabled; do not expose an unaudited instance to the public internet.
 
 ## Account recovery
 
@@ -111,7 +111,18 @@ This is an early account foundation, not yet a complete production identity syst
 - API endpoints: `POST /api/v1/auth/password-reset/request` with `email`, and `POST /api/v1/auth/password-reset/confirm` with `token` and `new_password`.
 - Recovery requests are limited to three per client address per 15-minute process-local window. This is not a substitute for shared edge rate limiting in a multi-worker/public deployment.
 
-Email verification at registration is still a separate future task; a reset link proves access to the email inbox only at the time of recovery and does not mark the account as email-verified.
+Password recovery and registration email verification are separate flows. A password-reset link does not itself change the email-verification state.
+
+## Registration email verification
+
+- New registrations create an unverified account and do not create a login session.
+- A verification email is sent through the same configurable SMTP settings described above. The one-time token is random; only its SHA-256 hash is stored.
+- Verification links expire after 24 hours. Resending creates a new token and invalidates previous outstanding links.
+- Login is blocked until the registered email address is verified. The API returns a generic response for verification resend requests to avoid account enumeration.
+- Endpoints: `POST /api/v1/auth/email-verification/request` with `email`, and `POST /api/v1/auth/email-verification/confirm` with `token`.
+- Configure `SCOPEFORGE_PUBLIC_URL` as the public HTTPS base URL and SMTP credentials on the server. Without SMTP configuration, accounts remain unverified; configure delivery and use the resend control to complete verification.
+- Existing accounts in databases migrated by this release are marked verified to avoid locking out existing users.
+- Verification tokens are placed in the URL fragment, not ordinary query parameters.
 
 ## Account session management
 
