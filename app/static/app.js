@@ -30,6 +30,10 @@ tools.subdomains={title:"Passive Subdomain Discovery",label:"Domain you own or a
 tools.certexpiry={title:"TLS Certificate Expiry",label:"Public hostname",placeholder:"example.com",run:v=>apiFetch("/api/v1/network/certificate-expiry/"+encodeURIComponent(v))};
 let active="";
 const historyList=$("#history-list");
+const sessionsPanel = document.querySelector("#sessions-panel");
+const sessionsList = document.querySelector("#sessions-list");
+const sessionsNote = document.querySelector("#sessions-note");
+const revokeOtherSessionsButton = document.querySelector("#revoke-other-sessions");
 const historyNote=$("#history-note");
 const clearHistoryButton=$("#clear-history");
 const refreshHistoryButton=$("#refresh-history");
@@ -165,10 +169,6 @@ const passwordChangePanel = document.querySelector("#password-change");
 const currentPasswordInput = document.querySelector("#current-password");
 const newPasswordInput = document.querySelector("#new-password");
 const changePasswordButton = document.querySelector("#change-password");
-const sessionsPanel = document.querySelector("#sessions-panel");
-const sessionsList = document.querySelector("#sessions-list");
-const sessionsNote = document.querySelector("#sessions-note");
-const revokeOtherSessionsButton = document.querySelector("#revoke-other-sessions");
 function setAccountToken(token) {
  try {
   if (token) sessionStorage.setItem(ACCOUNT_TOKEN_KEY, token);
