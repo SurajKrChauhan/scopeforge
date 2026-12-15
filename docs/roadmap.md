@@ -41,6 +41,7 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Add SQLite-backed per-user activity history with individual delete, clear-all and 1,000-entry cap
 - [x] Add dashboard controls to view, refresh, delete and clear account history
 - [x] Process-local login throttling (five failed attempts per IP per 15 minutes) with automated tests
+- [x] Authenticated password change with revocation of all previous sessions
 - [ ] Email verification, password reset and account recovery
 - [ ] Modular provider integrations with explicit opt-in
 - [ ] Container deployment and deployment guide
