@@ -26,10 +26,10 @@ ScopeForge is an open-source, modular toolkit for ethical research, network inte
 | Passive subdomain discovery | Lists names observed in public certificate-transparency logs via crt.sh; no target scanning. |
 | TLS certificate expiry | Reports remaining validity for a verified certificate served on public TCP port 443; point-in-time only. |
 | Combined domain security report | Aggregates email DNS posture, TLS certificate expiry and public DNS resolver comparisons, preserving partial results when a provider is unavailable. |
-| Local activity history | Stores tool name, status and timestamp in browser storage only when explicitly enabled; no query or result content is saved. |
+| Account activity history | Stores tool name, status and timestamp in SQLite per signed-in account; no query or result content is saved. |
 | JSON/CSV reports | Downloads the latest module result as JSON or a spreadsheet-friendly CSV from the dashboard. |
 | API rate limiting | Limits API requests to 60 per client address per minute using an in-memory sliding window. |
-| Optional API bearer token | Protects API routes with a single-operator token configured through the environment; no account system or multi-user isolation is provided. |
+| Optional API bearer token | Provides a separate single-operator access gate configured through the environment. |
 | Request audit events | Logs request ID, method, status and duration without logging client IP, URL, query or request body. |
 
 The responsive dashboard is served at `/`; interactive API documentation is at `/docs`, and the health endpoint is `/health`. Tool API routes require a signed-in account session (or the optional operator token when configured).
@@ -96,7 +96,7 @@ Account API:
 - `GET /api/v1/auth/me` with `Authorization: Bearer <account-session-token>`.
 - `POST /api/v1/auth/logout` with the same bearer header.
 
-This is an early account foundation, not yet a complete production identity system: email verification, password reset, CSRF/browser-cookie sessions, account recovery, roles, and dedicated login-abuse controls are not implemented. Signed-in account sessions authorize tool APIs and private activity-history endpoints. Public self-registration is enabled; do not expose an unaudited instance to the public internet.
+This is an early account foundation, not yet a complete production identity system: email verification, password reset, CSRF/browser-cookie sessions, account recovery and roles are not implemented. Login currently limits each connecting IP to five failed attempts per 15-minute window. The limiter is process-local, resets on restart and is not shared across workers or instances; use a trusted edge rate limiter before public deployment. Signed-in account sessions authorize tool APIs and private activity-history endpoints. Public self-registration is enabled; do not expose an unaudited instance to the public internet.
 
 ## Run tests
 
@@ -177,3 +177,8 @@ one item at a time with `DELETE /api/v1/history/{activity_id}`, or cleared with
 `DELETE /api/v1/history`. History stores only tool labels, outcome and
 timestamps; it never stores submitted IPs, domains, email content, uploaded
 files or analysis results. Each account is limited to the latest 1,000 entries.
+
+
+## Login abuse protection
+
+The login endpoint allows up to five failed attempts from the same connecting IP address in a rolling 15-minute window. Further attempts receive HTTP 429 with a `Retry-After` header. A successful login clears that address's failure bucket. The control does not trust forwarded IP headers and does not persist client addresses or passwords. It is process-local and resets on restart; multiple workers or instances need a shared trusted rate limiter before public exposure.
