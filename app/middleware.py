@@ -19,8 +19,8 @@ def parse_cors_origins(value: str | None) -> list[str]:
         origin = raw.strip()
         if not origin:
             continue
-        if origin == "*":
-            raise ValueError("SCOPEFORGE_CORS_ORIGINS must list explicit origins; '*' is not allowed.")
+        if "*" in origin:
+            raise ValueError("SCOPEFORGE_CORS_ORIGINS must list explicit origins; wildcards are not allowed.")
         try:
             parsed = urlsplit(origin)
             valid = (
