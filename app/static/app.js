@@ -1,8 +1,9 @@
 const API_TOKEN_KEY="scopeforge.api-token.session.v1";
+const ACCOUNT_TOKEN_KEY="scopeforge.account-session.v1";
 function apiFetch(url, options={}) {
  const headers = new Headers(options.headers || {});
  let token = "";
- try { token = sessionStorage.getItem(API_TOKEN_KEY) || ""; } catch {}
+ try { token = sessionStorage.getItem(ACCOUNT_TOKEN_KEY) || sessionStorage.getItem(API_TOKEN_KEY) || ""; } catch {}
  if (token) headers.set("Authorization", "Bearer " + token);
  return fetch(url, {...options, headers});
 }
@@ -106,3 +107,57 @@ $("#close-tool").addEventListener("click",()=>workspace.hidden=true);
 form.addEventListener("submit",async e=>{e.preventDefault();const input=$("#tool-input");const value=tools[active].type==="file"?input.files[0]:input.value.trim();if(!value)return;result.textContent="Running…";try{const response=await tools[active].run(value),data=await response.json();if(!response.ok)throw new Error(data.detail||"Request failed");result.replaceChildren();const pre=document.createElement("pre");pre.textContent=JSON.stringify(data,null,2);result.append(pre);addReportDownloads(data);recordActivity("success")}catch(err){result.replaceChildren();const p=document.createElement("p");p.className="error";p.textContent=err.message;result.append(p);recordActivity("error")}});
 
 tools.domainreport={title:"Combined Domain Security Report",label:"Domain name",placeholder:"example.com",run:v=>apiFetch("/api/v1/report/domain/"+encodeURIComponent(v))};
+
+
+const accountForm = document.querySelector("#account-form");
+const accountNote = document.querySelector("#account-note");
+const accountIdentity = document.querySelector("#account-identity");
+const accountPassword = document.querySelector("#account-password");
+function setAccountToken(token) {
+ try {
+  if (token) sessionStorage.setItem(ACCOUNT_TOKEN_KEY, token);
+  else sessionStorage.removeItem(ACCOUNT_TOKEN_KEY);
+ } catch { accountNote.textContent = "Browser session storage is unavailable; sign-in cannot be retained."; }
+}
+async function accountRequest(path, payload) {
+ const response = await fetch(path, {
+  method: "POST",
+  headers: {"Content-Type":"application/json"},
+  body: JSON.stringify(payload)
+ });
+ const data = await response.json();
+ if (!response.ok) throw new Error(data.detail || "Account request failed.");
+ return data;
+}
+accountForm.addEventListener("submit", async event => {
+ event.preventDefault();
+ accountNote.textContent = "Signing in…";
+ try {
+  const data = await accountRequest("/api/v1/auth/login", {
+   identity: accountIdentity.value.trim(), password: accountPassword.value
+  });
+  setAccountToken(data.access_token);
+  accountNote.textContent = "Signed in as " + data.user.username + ". You can now use the tools.";
+  accountPassword.value = "";
+ } catch (error) { accountNote.textContent = error.message; }
+});
+document.querySelector("#register-account").addEventListener("click", async () => {
+ const identity = accountIdentity.value.trim();
+ const password = accountPassword.value;
+ if (!identity || !password) {
+  accountNote.textContent = "Enter a username and a password first; email is also required to register.";
+  return;
+ }
+ const email = window.prompt("Enter your email address for account registration:");
+ const username = window.prompt("Choose a username (3–32 letters, numbers, dot, underscore or hyphen):");
+ if (!email || !username) return;
+ accountNote.textContent = "Creating account…";
+ try {
+  await accountRequest("/api/v1/auth/register", {username, email, password});
+  accountIdentity.value = username;
+  const data = await accountRequest("/api/v1/auth/login", {identity: username, password});
+  setAccountToken(data.access_token);
+  accountNote.textContent = "Account created. Signed in as " + data.user.username + ".";
+  accountPassword.value = "";
+ } catch (error) { accountNote.textContent = error.message; }
+});
