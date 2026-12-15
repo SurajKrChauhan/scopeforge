@@ -28,7 +28,6 @@ email_verification_limiter = LoginAttemptLimiter(attempts=3, window_seconds=900)
 app.add_middleware(ApiTokenMiddleware)
 app.add_middleware(RequestSizeLimitMiddleware)
 app.add_middleware(RateLimitAuditMiddleware, requests=60, window_seconds=60)
-app.add_middleware(SecurityHeadersMiddleware)
 
 # Cross-origin browser access is disabled by default. Only explicit trusted
 # frontend origins are accepted; wildcard origins are rejected.
@@ -42,6 +41,8 @@ if cors_origins:
         allow_headers=["Authorization", "Content-Type", "X-CSRF-Token"],
         max_age=600,
     )
+# Keep security headers outermost so CORS preflight responses receive them too.
+app.add_middleware(SecurityHeadersMiddleware)
 STATIC_DIR=Path(__file__).parent/"static"
 app.mount("/static",StaticFiles(directory=STATIC_DIR),name="static")
 
