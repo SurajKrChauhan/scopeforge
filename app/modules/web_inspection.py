@@ -17,11 +17,11 @@ def validate_public_https_url(value: str) -> str:
     raw = value.strip()
     if len(raw) > 2048:
         raise InvalidTarget("URL must be 2048 characters or fewer.")
-    if not raw.startswith(("https://", "HTTPS://")):
-        raise InvalidTarget("Only HTTPS URLs are supported.")
     try:
         parsed = urlsplit(raw)
-        if parsed.scheme.lower() != "https" or parsed.username or parsed.password:
+        if parsed.scheme.lower() != "https" or not parsed.netloc:
+            raise InvalidTarget("Only absolute HTTPS URLs are supported.")
+        if parsed.username is not None or parsed.password is not None:
             raise InvalidTarget("Use a public HTTPS URL without embedded credentials.")
         if parsed.port not in (None, 443):
             raise InvalidTarget("Only standard HTTPS port 443 is supported.")
@@ -34,15 +34,21 @@ def validate_public_https_url(value: str) -> str:
                 answers = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
             except socket.gaierror as exc:
                 raise LookupError("The hostname could not be resolved.") from exc
-            if not answers:
+            addresses = {item[4][0].split("%", 1)[0] for item in answers}
+            if not addresses:
                 raise LookupError("The hostname has no address records.")
-            for answer in answers:
-                if not ipaddress.ip_address(answer[4][0]).is_global:
+            for item in addresses:
+                resolved = ipaddress.ip_address(item)
+                if not resolved.is_global:
                     raise InvalidTarget("The hostname resolves to a private or non-global IP address.")
+            authority = host
         else:
             if not address.is_global:
                 raise InvalidTarget("Private and non-global IP addresses are not allowed.")
-        return urlunsplit(("https", parsed.netloc, parsed.path or "/", parsed.query, ""))
+            authority = f"[{address}]" if address.version == 6 else str(address)
+        # Rebuild authority from the normalized hostname/address, never preserve
+        # userinfo, an unusual port, or other attacker-controlled netloc syntax.
+        return urlunsplit(("https", authority, parsed.path or "/", parsed.query, ""))
     except ValueError as exc:
         if isinstance(exc, InvalidTarget):
             raise
@@ -52,8 +58,12 @@ def validate_public_https_url(value: str) -> str:
 async def fetch_public_page(url: str) -> tuple[str, int, httpx.Headers]:
     safe_url = validate_public_https_url(url)
     timeout = httpx.Timeout(7.0, connect=4.0)
-    async with httpx.AsyncClient(timeout=timeout, follow_redirects=False, trust_env=False,
-                                 headers={"User-Agent": USER_AGENT, "Accept": "text/html,text/plain,*/*"}) as client:
+    async with httpx.AsyncClient(
+        timeout=timeout,
+        follow_redirects=False,
+        trust_env=False,
+        headers={"User-Agent": USER_AGENT, "Accept": "text/html,text/plain,*/*"},
+    ) as client:
         try:
             response = await client.get(safe_url)
         except httpx.HTTPError as exc:
