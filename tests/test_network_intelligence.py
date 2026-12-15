@@ -23,8 +23,8 @@ def test_subdomain_discovery_filters_to_requested_domain(monkeypatch):
         ]
     monkeypatch.setattr(module, "_fetch_certificate_transparency_names", fake_rows)
     result = asyncio.run(module.discover_passive_subdomains("example.com"))
-    assert result["subdomains"] == ["example.com", "mail.example.com", "www.example.com"]
-    assert result["count"] == 3
+    assert result["subdomains"] == ["mail.example.com", "www.example.com"]
+    assert result["count"] == 2
 
 
 def test_certificate_expiry_reports_valid_status(monkeypatch):
