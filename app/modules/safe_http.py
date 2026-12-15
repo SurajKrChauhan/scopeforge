@@ -51,7 +51,7 @@ def _request_one(
 ) -> tuple[bytes, int, httpx.Headers]:
     connection = _PinnedHTTPSConnection(hostname, address, timeout)
     try:
-        connection.putrequest("GET", request_target, skip_accept_encoding=True)
+        connection.putrequest("GET", request_target, skip_host=True, skip_accept_encoding=True)
         connection.putheader("Host", hostname if ":" not in hostname else f"[{hostname}]")
         for name, value in headers.items():
             connection.putheader(name, value)
