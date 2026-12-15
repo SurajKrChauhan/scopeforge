@@ -1,0 +1,13 @@
+const $=s=>document.querySelector(s),workspace=$("#workspace"),fields=$("#tool-fields"),result=$("#result"),form=$("#tool-form");
+const tools={
+ip:{title:"Public IP Intelligence",label:"Public IPv4 or IPv6 address",placeholder:"8.8.8.8",run:v=>fetch("/api/v1/ip/"+encodeURIComponent(v))},
+dns:{title:"DNS Records",label:"Domain name",placeholder:"example.com",run:v=>fetch("/api/v1/dns/"+encodeURIComponent(v))},
+ptr:{title:"Reverse DNS",label:"Public IP address",placeholder:"8.8.8.8",run:v=>fetch("/api/v1/reverse-dns/"+encodeURIComponent(v))},
+tls:{title:"TLS Certificate Inspector",label:"Domain name",placeholder:"example.com",run:v=>fetch("/api/v1/tls/"+encodeURIComponent(v))},
+password:{title:"Password Strength (local heuristic)",label:"Sample text to analyze",placeholder:"Do not enter a password you actively use",type:"password",run:v=>fetch("/api/v1/analyze/password",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:v})})},
+email:{title:"Email Header Parser (offline)",label:"Paste raw email headers",placeholder:"Received: from ...\nAuthentication-Results: ...",type:"textarea",run:v=>fetch("/api/v1/analyze/email-headers",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({headers:v})})}};
+let active="";
+document.querySelectorAll("[data-tool]").forEach(b=>b.addEventListener("click",()=>openTool(b.dataset.tool)));
+function openTool(key){active=key;const t=tools[key];$("#tool-title").textContent=t.title;fields.replaceChildren();const label=document.createElement("label");label.htmlFor="tool-input";label.textContent=t.label;fields.append(label);let input=document.createElement(t.type==="textarea"?"textarea":"input");input.id="tool-input";input.required=true;input.placeholder=t.placeholder;if(t.type==="password")input.type="password";else if(t.type!=="textarea")input.type="text";input.autocomplete="off";fields.append(input);result.replaceChildren();workspace.hidden=false;workspace.scrollIntoView({behavior:"smooth",block:"start"});input.focus()}
+$("#close-tool").addEventListener("click",()=>workspace.hidden=true);
+form.addEventListener("submit",async e=>{e.preventDefault();const value=$("#tool-input").value.trim();if(!value)return;result.textContent="Running…";try{const response=await tools[active].run(value),data=await response.json();if(!response.ok)throw new Error(data.detail||"Request failed");result.replaceChildren();const pre=document.createElement("pre");pre.textContent=JSON.stringify(data,null,2);result.append(pre)}catch(err){result.replaceChildren();const p=document.createElement("p");p.className="error";p.textContent=err.message;result.append(p)}});
