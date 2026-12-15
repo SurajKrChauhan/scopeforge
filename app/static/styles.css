@@ -17,3 +17,11 @@
 .clear-history{margin-top:12px}
 .clear-history:disabled{opacity:.4;cursor:not-allowed}
 @media(max-width:520px){.history-panel{padding:17px}.history-heading{align-items:flex-start}.history-heading h2{font-size:19px}.history-row{padding:10px}.history-details small{font-size:9px}}
+
+.token-panel{display:grid;grid-template-columns:minmax(180px,1fr) minmax(220px,1.3fr);gap:8px 18px;align-items:center;margin-bottom:32px;padding:16px 18px;border:1px solid var(--line);border-radius:13px;background:#101a2bc9}
+.token-panel strong,.token-panel small{display:block}
+.token-panel strong{font-size:12px}
+.token-panel small{font-size:10px;color:var(--muted);line-height:1.5;margin-top:4px}
+.token-panel input{min-width:0}
+#token-note{grid-column:2}
+@media(max-width:520px){.token-panel{grid-template-columns:1fr}.token-panel input{grid-column:1}#token-note{grid-column:1}}
