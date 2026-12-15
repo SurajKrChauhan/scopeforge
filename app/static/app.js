@@ -67,6 +67,36 @@ function renderHistory(){
  }
  clearHistoryButton.disabled=!serverHistory.length;
 }
+async function loadSessions(){
+ const token=historyToken();
+ if(!token){sessionsPanel.hidden=true;sessionsList.replaceChildren();return;}
+ sessionsPanel.hidden=false;sessionsNote.textContent="Loading active sessions…";sessionsList.replaceChildren();
+ try{
+  const response=await apiFetch("/api/v1/auth/sessions");const data=await response.json();
+  if(!response.ok)throw new Error(data.detail||"Could not load sessions.");
+  const items=Array.isArray(data.items)?data.items:[];
+  sessionsNote.textContent=items.length+" active session"+(items.length===1?"":"s")+". Session tokens are never displayed."; 
+  for(const item of items){
+   const row=document.createElement("div");row.className="session-row";
+   const details=document.createElement("div");details.className="session-details";
+   const title=document.createElement("strong");title.textContent=item.is_current?"This device · Current session":"Other active session";
+   const meta=document.createElement("small");meta.textContent="Signed in: "+new Date(item.created_at).toLocaleString()+" · Expires: "+new Date(item.expires_at).toLocaleString();
+   details.append(title,meta);row.append(details);
+   if(!item.is_current){
+    const revoke=document.createElement("button");revoke.type="button";revoke.className="history-delete";revoke.textContent="Sign out";
+    revoke.addEventListener("click",async()=>{revoke.disabled=true;try{const result=await apiFetch("/api/v1/auth/sessions/"+encodeURIComponent(item.id),{method:"DELETE"});const body=await result.json();if(!result.ok)throw new Error(body.detail||"Could not revoke this session.");await loadSessions();}catch(error){sessionsNote.textContent=error.message;revoke.disabled=false;}});
+    row.append(revoke);
+   }
+   sessionsList.append(row);
+  }
+  revokeOtherSessionsButton.disabled=!items.some(item=>!item.is_current);
+ }catch(error){sessionsNote.textContent=error.message;revokeOtherSessionsButton.disabled=true;}
+}
+revokeOtherSessionsButton.addEventListener("click",async()=>{
+ revokeOtherSessionsButton.disabled=true;
+ try{const response=await apiFetch("/api/v1/auth/sessions/revoke-others",{method:"POST"});const data=await response.json();if(!response.ok)throw new Error(data.detail||"Could not sign out other sessions.");sessionsNote.textContent="Signed out "+data.revoked+" other session(s).";await loadSessions();}
+ catch(error){sessionsNote.textContent=error.message;revokeOtherSessionsButton.disabled=false;}
+});
 async function loadHistory(){
  if(!historyToken()){serverHistory=[];renderHistory();return;}
  historyNote.textContent="Loading account activity…";
@@ -135,6 +165,10 @@ const passwordChangePanel = document.querySelector("#password-change");
 const currentPasswordInput = document.querySelector("#current-password");
 const newPasswordInput = document.querySelector("#new-password");
 const changePasswordButton = document.querySelector("#change-password");
+const sessionsPanel = document.querySelector("#sessions-panel");
+const sessionsList = document.querySelector("#sessions-list");
+const sessionsNote = document.querySelector("#sessions-note");
+const revokeOtherSessionsButton = document.querySelector("#revoke-other-sessions");
 function setAccountToken(token) {
  try {
   if (token) sessionStorage.setItem(ACCOUNT_TOKEN_KEY, token);
@@ -162,7 +196,10 @@ accountForm.addEventListener("submit", async event => {
   accountNote.textContent = "Signed in as " + data.user.username + ". You can now use the tools.";
   accountLogout.hidden = false;
    passwordChangePanel.hidden = false;
+  sessionsPanel.hidden = false;
   await loadHistory();
+  await loadSessions();
+  await loadSessions();
   accountPassword.value = "";
  } catch (error) { accountNote.textContent = error.message; }
 });
@@ -237,6 +274,7 @@ changePasswordButton.addEventListener("click", async () => {
   currentPasswordInput.value = "";
   newPasswordInput.value = "";
   accountNote.textContent = "Password updated. Other active sessions have been signed out.";
+  await loadSessions();
  } catch (error) {
   accountNote.textContent = error.message;
  } finally {
@@ -253,6 +291,7 @@ accountLogout.addEventListener("click", async () => {
   setAccountToken("");
   accountLogout.hidden = true;
    passwordChangePanel.hidden = true;
+  sessionsPanel.hidden = true;
   accountNote.textContent = "Signed out. Sign in again to use the tools.";
   serverHistory=[];renderHistory();
  }
