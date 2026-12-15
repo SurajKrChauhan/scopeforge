@@ -16,8 +16,8 @@ from app.modules.domain_security_report import build_domain_security_report
 from app.middleware import RateLimitAuditMiddleware, ApiTokenMiddleware
 
 app=FastAPI(title="ScopeForge API",description="Ethical OSINT and reconnaissance toolkit API.",version="0.9.0")
-app.add_middleware(RateLimitAuditMiddleware, requests=60, window_seconds=60)
 app.add_middleware(ApiTokenMiddleware)
+app.add_middleware(RateLimitAuditMiddleware, requests=60, window_seconds=60)
 STATIC_DIR=Path(__file__).parent/"static"
 app.mount("/static",StaticFiles(directory=STATIC_DIR),name="static")
 
