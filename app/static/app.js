@@ -113,6 +113,7 @@ const accountForm = document.querySelector("#account-form");
 const accountNote = document.querySelector("#account-note");
 const accountIdentity = document.querySelector("#account-identity");
 const accountPassword = document.querySelector("#account-password");
+const accountLogout = document.querySelector("#account-logout");
 function setAccountToken(token) {
  try {
   if (token) sessionStorage.setItem(ACCOUNT_TOKEN_KEY, token);
@@ -138,6 +139,7 @@ accountForm.addEventListener("submit", async event => {
   });
   setAccountToken(data.access_token);
   accountNote.textContent = "Signed in as " + data.user.username + ". You can now use the tools.";
+  accountLogout.hidden = false;
   accountPassword.value = "";
  } catch (error) { accountNote.textContent = error.message; }
 });
@@ -158,6 +160,34 @@ document.querySelector("#register-account").addEventListener("click", async () =
   const data = await accountRequest("/api/v1/auth/login", {identity: username, password});
   setAccountToken(data.access_token);
   accountNote.textContent = "Account created. Signed in as " + data.user.username + ".";
+  accountLogout.hidden = false;
   accountPassword.value = "";
  } catch (error) { accountNote.textContent = error.message; }
 });
+
+accountLogout.addEventListener("click", async () => {
+ let token = "";
+ try { token = sessionStorage.getItem(ACCOUNT_TOKEN_KEY) || ""; } catch {}
+ try {
+  if (token) await fetch("/api/v1/auth/logout", {method:"POST",headers:{Authorization:"Bearer "+token}});
+ } finally {
+  setAccountToken("");
+  accountLogout.hidden = true;
+  accountNote.textContent = "Signed out. Sign in again to use the tools.";
+ }
+});
+(async () => {
+ let token = "";
+ try { token = sessionStorage.getItem(ACCOUNT_TOKEN_KEY) || ""; } catch {}
+ if (!token) return;
+ try {
+  const response = await fetch("/api/v1/auth/me", {headers:{Authorization:"Bearer "+token}});
+  const data = await response.json();
+  if (!response.ok) throw new Error("Session expired");
+  accountNote.textContent = "Signed in as " + data.user.username + ".";
+  accountLogout.hidden = false;
+ } catch {
+  setAccountToken("");
+  accountNote.textContent = "Your previous session expired. Please sign in again.";
+ }
+})();
