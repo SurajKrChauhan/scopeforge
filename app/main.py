@@ -9,7 +9,7 @@ from app.modules.domain_intelligence import InvalidTarget, lookup_dns, reverse_d
 from app.modules.local_analysis import analyze_password, parse_email_headers
 from app.modules.web_inspection import InvalidTarget as InvalidWebTarget, inspect_security_headers, inspect_robots_sitemap, fetch_public_page
 
-app=FastAPI(title="ScopeForge API",description="Ethical OSINT and reconnaissance toolkit API.",version="0.2.0")
+app=FastAPI(title="ScopeForge API",description="Ethical OSINT and reconnaissance toolkit API.",version="0.3.0")
 STATIC_DIR=Path(__file__).parent/"static"
 app.mount("/static",StaticFiles(directory=STATIC_DIR),name="static")
 
