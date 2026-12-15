@@ -33,6 +33,8 @@ class IPWhoIsProvider(PublicDataProvider):
         except LookupError as exc:
             raise ProviderError("The IP lookup provider could not be reached safely.") from exc
 
+        if 300 <= status < 400:
+            raise ProviderError("The IP lookup provider redirected; redirects are disabled.")
         if status >= 400:
             raise ProviderError(f"The IP lookup provider returned HTTP {status}.")
         try:
