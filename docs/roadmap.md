@@ -20,7 +20,11 @@ A feature is complete only after implementation, automated tests, and documentat
 
 ## Next modules
 - [x] Passive email-domain posture review (SPF, DMARC, MX, CAA and optional DKIM selector)
-- [ ] Strengthen outbound request isolation against DNS rebinding before exposing the service publicly
+- [x] Reject mixed public/private DNS answers and non-global IPv4/IPv6 destinations in outbound target preflight
+- [x] Normalize IDN hostnames before outbound hostname validation
+- [x] Pin TLS inspection to an already-validated resolved IP while retaining hostname SNI/certificate verification
+- [x] Disable RDAP redirects and cap RDAP response size
+- [ ] Pin web-inspection HTTP connections to validated DNS answers to fully close the DNS-rebinding gap before public exposure
 - [ ] Add explicit RDAP provider rate limiting and caching
 - [x] Domain registration lookup using RDAP with public-data caveats
 - [x] Basic uploaded-file metadata and SHA-256 analysis (5 MB cap; in-memory only)
