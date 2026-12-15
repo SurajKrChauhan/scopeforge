@@ -29,7 +29,8 @@ ScopeForge is an open-source, modular toolkit for ethical research, network inte
 | Account activity history | Stores tool name, status and timestamp in SQLite per signed-in account; no query or result content is saved. |
 | JSON/CSV reports | Downloads the latest module result as JSON or a spreadsheet-friendly CSV from the dashboard. |
 | API rate limiting | Limits API requests to 60 per client address per minute using an in-memory sliding window. |
-| Request body limits | Rejects API JSON bodies above 1 MiB and upload requests above the multipart allowance before parsing. |\n| Request body limits | Rejects API JSON bodies above 1 MiB and upload requests above the multipart allowance before parsing. |
+| Request body limits | Rejects API JSON bodies above 1 MiB and upload requests above the multipart allowance before parsing. |
+
 | Optional API bearer token | Provides a separate single-operator access gate configured through the environment. |
 | Request audit events | Logs request ID, method, status and duration without logging client IP, URL, query or request body. |
 
