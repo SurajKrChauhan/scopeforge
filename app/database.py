@@ -160,6 +160,27 @@ def revoke_session(token: str) -> bool:
     return cursor.rowcount > 0
 
 
+
+def change_password(user_id: int, current_password: str, new_password: str) -> bool:
+    """Change a user's password and revoke every existing session atomically."""
+    if not isinstance(new_password, str) or len(new_password) < 12 or len(new_password) > 256:
+        raise ValueError("New password must be between 12 and 256 characters.")
+    with connect() as db:
+        row = db.execute(
+            "SELECT password_hash FROM users WHERE id = ?", (user_id,)
+        ).fetchone()
+        if not row or not _verify_password(current_password, row["password_hash"]):
+            return False
+        encoded = _hash_password(new_password)
+        now = _utc_now().isoformat()
+        db.execute("UPDATE users SET password_hash = ? WHERE id = ?", (encoded, user_id))
+        db.execute(
+            "UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL",
+            (now, user_id),
+        )
+    return True
+
+
 def add_activity(user_id: int, tool: str, status: str) -> dict:
     """Persist only a tool label and outcome; never store submitted targets or results."""
     allowed_status = {"success", "error"}
