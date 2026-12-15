@@ -4,6 +4,8 @@ services:
     container_name: scopeforge
     ports:
       - "8000:8000"
+    environment:
+      SCOPEFORGE_API_TOKEN: ${SCOPEFORGE_API_TOKEN:-}
     restart: unless-stopped
     init: true
     read_only: true
