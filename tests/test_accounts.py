@@ -328,7 +328,7 @@ def test_session_management_prevents_cross_account_revocation_and_revoke_others_
 
 def test_browser_login_uses_httponly_cookie_and_csrf_protection(tmp_path, monkeypatch):
     monkeypatch.setenv("SCOPEFORGE_DATABASE_PATH", str(tmp_path / "cookie-session.sqlite3"))
-    client = TestClient(app, base_url="http://testserver")
+    client = TestClient(app, base_url="http://testserver", client=("192.0.2.250", 1234))
     password = "a-very-long-test-password-123"
     assert client.post("/api/v1/auth/register", json={
         "username": "cookie_user", "email": "cookie@example.com", "password": password,
@@ -343,7 +343,10 @@ def test_browser_login_uses_httponly_cookie_and_csrf_protection(tmp_path, monkey
     assert "httponly" in login.headers.get("set-cookie", "").lower()
     assert "samesite=strict" in login.headers.get("set-cookie", "").lower()
     csrf = client.cookies.get("scopeforge_csrf")
-    assert csrf
+    session_cookie = client.cookies.get("scopeforge_session")
+    assert csrf and session_cookie
+    from app import database
+    assert database.get_user_for_cookie(session_cookie, csrf) is not None
     # The dashboard receives a CSRF cookie, never a browser-storage instruction.
     profile = client.get("/api/v1/auth/me")
     assert profile.status_code == 200
@@ -365,7 +368,7 @@ def test_browser_login_uses_httponly_cookie_and_csrf_protection(tmp_path, monkey
 
 def test_cookie_logout_revokes_session_and_clears_cookies(tmp_path, monkeypatch):
     monkeypatch.setenv("SCOPEFORGE_DATABASE_PATH", str(tmp_path / "cookie-logout.sqlite3"))
-    client = TestClient(app, base_url="http://testserver")
+    client = TestClient(app, base_url="http://testserver", client=("192.0.2.251", 1234))
     password = "a-very-long-test-password-123"
     client.post("/api/v1/auth/register", json={
         "username": "cookie_logout", "email": "cookie-logout@example.com", "password": password,
