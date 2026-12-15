@@ -347,21 +347,22 @@ def test_browser_login_uses_httponly_cookie_and_csrf_protection(tmp_path, monkey
     assert csrf and session_cookie
     from app import database
     assert database.get_user_for_cookie(session_cookie, csrf) is not None
+    cookie_header = f"scopeforge_session={session_cookie}; scopeforge_csrf={csrf}"
     # The dashboard receives a CSRF cookie, never a browser-storage instruction.
-    profile = client.get("/api/v1/auth/me")
+    profile = client.get("/api/v1/auth/me", headers={"Cookie": cookie_header})
     assert profile.status_code == 200
 
-    missing_csrf = client.post("/api/v1/auth/sessions/revoke-others")
+    missing_csrf = client.post("/api/v1/auth/sessions/revoke-others", headers={"Cookie": cookie_header, "Origin": "http://testserver"})
     assert missing_csrf.status_code == 403
     wrong_origin = client.post(
         "/api/v1/auth/sessions/revoke-others",
-        headers={"Origin": "https://attacker.example", "X-CSRF-Token": csrf},
+        headers={"Cookie": cookie_header, "Origin": "https://attacker.example", "X-CSRF-Token": csrf},
     )
     assert wrong_origin.status_code == 403
 
     accepted = client.post(
         "/api/v1/auth/sessions/revoke-others",
-        headers={"Origin": "http://testserver", "X-CSRF-Token": csrf},
+        headers={"Cookie": cookie_header, "Origin": "http://testserver", "X-CSRF-Token": csrf},
     )
     assert accepted.status_code == 200
 
@@ -377,8 +378,10 @@ def test_cookie_logout_revokes_session_and_clears_cookies(tmp_path, monkeypatch)
         "identity": "cookie_logout", "password": password,
     })
     csrf = client.cookies.get("scopeforge_csrf")
-    assert csrf
+    session_cookie = client.cookies.get("scopeforge_session")
+    assert csrf and session_cookie
     logout = client.post("/api/v1/auth/logout", headers={
+        "Cookie": f"scopeforge_session={session_cookie}; scopeforge_csrf={csrf}",
         "Origin": "http://testserver", "X-CSRF-Token": csrf,
     })
     assert logout.status_code == 200
