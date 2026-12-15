@@ -48,9 +48,14 @@ def test_configured_api_token_protects_api_but_not_health(monkeypatch):
 
 def test_configured_api_token_allows_authorized_api_request(monkeypatch):
     monkeypatch.setenv("SCOPEFORGE_API_TOKEN", "scopeforge-test-token-32-chars-minimum")
+
+    async def fake_lookup(address):
+        return {"ip": address, "provider": "test"}
+
+    monkeypatch.setattr(main, "lookup_public_ip", fake_lookup)
     response = client.get(
         "/api/v1/ip/8.8.8.8",
         headers={"Authorization": "Bearer scopeforge-test-token-32-chars-minimum"},
     )
-    # Provider may be unavailable in CI; authentication must pass through to the route.
-    assert response.status_code != 401
+    assert response.status_code == 200
+    assert response.json()["provider"] == "test"
