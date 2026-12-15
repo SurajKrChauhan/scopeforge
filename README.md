@@ -72,7 +72,7 @@ The supplied Compose service uses a read-only root filesystem, drops Linux capab
 
 The application adds `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, a restrictive Content Security Policy, `Referrer-Policy`, `Permissions-Policy` and `Cross-Origin-Opener-Policy`. Authentication API responses use `Cache-Control: no-store` and `Pragma: no-cache`. HSTS is added only when the ASGI request is recognized as HTTPS; when TLS terminates at a reverse proxy, configure the proxy and trusted forwarded-protocol handling correctly, or set HSTS at the proxy. The CSP permits the Google Fonts stylesheet and font host used by the dashboard; inline scripts are not permitted. The stylesheet allows inline style attributes for current UI compatibility.
 
-These headers reduce browser attack surface but do not eliminate XSS, CSRF or deployment risks. Bearer tokens remain in browser `sessionStorage`, so a successful same-origin script injection could access them. Do not treat this as production-grade identity security until a full threat model, dependency review, proxy configuration and deployment test are complete.
+These headers reduce browser attack surface but do not eliminate XSS or deployment risks. The dashboard now uses a seven-day `HttpOnly`, `SameSite=Strict` account-session cookie plus a separate session-bound CSRF token cookie. Unsafe cookie-authenticated requests must include the CSRF header and a same-origin `Origin`. The dashboard no longer stores account bearer tokens in browser storage. Legacy bearer authentication remains available for API clients; the optional operator token remains in tab-scoped `sessionStorage`. HttpOnly cookies prevent JavaScript from reading the session cookie, but an XSS payload could still issue authenticated same-origin requests. Do not treat this as production-grade identity security until a full threat model, dependency review, proxy configuration and deployment test are complete.
 
 ## Optional API access token
 
@@ -91,7 +91,9 @@ For Docker Compose, export `SCOPEFORGE_API_TOKEN` in the shell before running `d
 ScopeForge now includes a SQLite account foundation with:
 - Username/email registration and basic input validation.
 - Password hashing with Python's scrypt; plaintext passwords are never stored.
-- Random bearer sessions stored only as SHA-256 token hashes, expiring after seven days.
+- Random seven-day account sessions stored only as SHA-256 token hashes; the browser dashboard receives an `HttpOnly`, `SameSite=Strict` session cookie.
+- Session-bound synchronizer CSRF tokens are stored as SHA-256 hashes and exposed only in a separate `SameSite=Strict` cookie; unsafe cookie-authenticated requests require both a matching `X-CSRF-Token` header and a same-origin `Origin` header.
+- Dashboard account tokens are no longer stored in `sessionStorage`; legacy bearer tokens remain supported for API clients.
 - Session profile lookup and logout/revocation.
 - Separate user IDs and foreign-key ownership columns prepared for user-scoped activity history.
 - Docker Compose named-volume persistence at `/app/data/scopeforge.db`.
@@ -99,11 +101,11 @@ ScopeForge now includes a SQLite account foundation with:
 Account API:
 - `POST /api/v1/auth/register` with `username`, `email`, `password`.
 - `POST /api/v1/auth/login` with `identity` (username or email) and `password`.
-- `GET /api/v1/auth/me` with `Authorization: Bearer <account-session-token>`.
-- `POST /api/v1/auth/logout` with the same bearer header.
-- `POST /api/v1/auth/change-password` with `current_password` and `new_password`; successful changes revoke every existing session and return a fresh bearer token.
+- `GET /api/v1/auth/me` using the dashboard's HttpOnly session cookie, or `Authorization: Bearer <account-session-token>` for legacy API clients.
+- `POST /api/v1/auth/logout` using the dashboard cookie and CSRF header, or the legacy bearer header.
+- `POST /api/v1/auth/change-password` with `current_password` and `new_password`; successful changes revoke every existing session and rotate the current browser cookie session.
 
-This is an early account foundation, not yet a complete production identity system: CSRF/browser-cookie sessions and roles are not implemented. New registrations require email verification before login; existing accounts created before this migration are grandfathered as verified. Password recovery is available when SMTP delivery is configured. Signed-in users can change their password after confirming the current password; all existing sessions are revoked and a fresh session token is returned to the current device. Login currently limits each connecting IP to five failed attempts per 15-minute window. The limiter is process-local, resets on restart and is not shared across workers or instances; use a trusted edge rate limiter before public deployment. Signed-in account sessions authorize tool APIs and private activity-history endpoints. Public self-registration is enabled; do not expose an unaudited instance to the public internet.
+This is an early account foundation, not yet a complete production identity system: role-based access control and a full deployment security audit are not implemented. New registrations require email verification before login; existing accounts created before this migration are grandfathered as verified. Password recovery is available when SMTP delivery is configured. Signed-in users can change their password after confirming the current password; all existing sessions are revoked and a fresh session token is returned to the current device. Login currently limits each connecting IP to five failed attempts per 15-minute window. The limiter is process-local, resets on restart and is not shared across workers or instances; use a trusted edge rate limiter before public deployment. Signed-in account sessions authorize tool APIs and private activity-history endpoints. Public self-registration is enabled; do not expose an unaudited instance to the public internet.
 
 ## Account recovery
 
@@ -138,7 +140,7 @@ Password recovery and registration email verification are separate flows. A pass
 - Session revocation is scoped to the authenticated account in the database query; cross-account session IDs return not found.
 - No IP address, user-agent string or device fingerprint is stored for session identification.
 
-These controls improve account visibility but do not replace email verification, password recovery, secure cookie-based sessions, CSRF protection or a production security audit.
+These controls improve account visibility but do not replace email verification, password recovery, role-based access control or a production security audit.
 
 ## Run tests
 
@@ -228,4 +230,4 @@ The login endpoint allows up to five failed attempts from the same connecting IP
 
 ## Password changes and session revocation
 
-A signed-in user can call `POST /api/v1/auth/change-password` with the current and new password. New passwords must be 12–256 characters. On success, every active session for that account is revoked and a new bearer session is returned for the current device. A wrong current password does not change the account or revoke sessions. This endpoint does not provide password recovery; users who have lost access still need a separately designed recovery process.
+A signed-in user can call `POST /api/v1/auth/change-password` with the current and new password. New passwords must be 12–256 characters. On success, every active session for that account is revoked and a new cookie session is issued for the current browser. Legacy API clients can continue using bearer sessions. A wrong current password does not change the account or revoke sessions. This endpoint does not provide password recovery; users who have lost access still need a separately designed recovery process.
