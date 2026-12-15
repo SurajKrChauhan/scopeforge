@@ -63,5 +63,4 @@ class IPWhoIsProvider(PublicDataProvider):
             "isp": connection.get("isp"),
             "organization": connection.get("org"),
             "domain": connection.get("domain"),
-            "provider": self.provider_id,
         }
