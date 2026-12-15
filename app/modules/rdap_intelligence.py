@@ -1,16 +1,16 @@
 """Domain registration data via the public RDAP service.
 
-The public rdap.org service may redirect requests to an authoritative registry.
-Redirects are deliberately disabled: following an untrusted redirect would create
-an additional server-side request target requiring independent SSRF validation.
+Redirects are deliberately disabled. The fixed rdap.org endpoint is fetched
+through the same DNS-pinned public HTTPS transport as website inspection.
 """
+import json
 import re
 
-import httpx
+from app.modules.safe_http import fetch_public_https
 
 
 _DOMAIN_RE = re.compile(
-    r"^(?=.{1,253}$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$"
+    r"^(?=.{1,253}$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.)+[a-zA-Z]{2,63}$"
 )
 
 
@@ -26,28 +26,25 @@ async def lookup_domain_registration(domain: str) -> dict:
 
     url = "https://rdap.org/domain/" + domain
     try:
-        async with httpx.AsyncClient(
-            timeout=httpx.Timeout(10.0, connect=5.0),
-            follow_redirects=False,
-            trust_env=False,
-            headers={"User-Agent": "ScopeForge/0.4 (+https://github.com/SurajKrChauhan/scopeforge)"},
-        ) as client:
-            response = await client.get(url)
-    except httpx.HTTPError as exc:
-        raise LookupError("The RDAP service could not be reached.") from exc
+        body, status, _headers, _connected_ip = await fetch_public_https(
+            url,
+            headers={"User-Agent": "ScopeForge/1.0 (+https://github.com/SurajKrChauhan/scopeforge)", "Accept": "application/rdap+json, application/json"},
+            timeout=10.0,
+            max_bytes=1_000_000,
+        )
+    except LookupError as exc:
+        raise LookupError("The RDAP service could not be reached safely.") from exc
 
-    if 300 <= response.status_code < 400:
+    if 300 <= status < 400:
         raise LookupError("The RDAP service redirected. Redirects are disabled for server-side request safety.")
-    if len(response.content) > 1_000_000:
-        raise LookupError("The RDAP service response exceeded the 1 MB limit.")
-    if response.status_code == 404:
+    if status == 404:
         raise LookupError("No RDAP registration record was found for this domain.")
-    if response.status_code >= 400:
-        raise LookupError(f"The RDAP service returned HTTP {response.status_code}.")
+    if status >= 400:
+        raise LookupError(f"The RDAP service returned HTTP {status}.")
 
     try:
-        payload = response.json()
-    except ValueError as exc:
+        payload = json.loads(body)
+    except (ValueError, UnicodeDecodeError) as exc:
         raise LookupError("The RDAP service returned an unreadable response.") from exc
     if not isinstance(payload, dict):
         raise LookupError("The RDAP service returned an unexpected response.")
@@ -69,6 +66,6 @@ async def lookup_domain_registration(domain: str) -> dict:
         "events": events,
         "nameservers": nameservers,
         "secure_dns": (payload.get("secureDNS") or {}).get("delegationSigned"),
-        "rdap_source": response.url.host,
+        "rdap_source": "rdap.org",
         "notice": "Registration data is public, may be redacted, and can be incomplete or delayed.",
     }
