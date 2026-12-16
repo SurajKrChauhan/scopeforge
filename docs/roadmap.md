@@ -51,6 +51,9 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] One-time password reset links with hashed tokens, 30-minute expiry, single-use enforcement, session revocation and configurable SMTP delivery
 - [x] Registration email verification with hashed one-time tokens, 24-hour expiry, resend invalidation and login gating
 - [x] Modular provider adapter contract, registry, opt-in configuration and ipwho.is adapter tests
+- [x] Ordered public IP provider fallback with optional ipapi.co adapter
+- [x] Provider health counters and process-local circuit breaker
+- [x] Bounded five-minute in-memory public IP result cache with copy-safe reads
 - [x] Explicit CORS origin allowlist (disabled by default; wildcard rejected)
 - [x] Localhost-only Compose port binding and trusted forwarded-header configuration example
 - [x] Reverse-proxy/HTTPS deployment security checklist
