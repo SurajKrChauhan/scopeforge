@@ -9,7 +9,12 @@ client = TestClient(main.app)
 def test_health_endpoint_reports_current_version():
     response = client.get("/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "project": "ScopeForge", "version": "0.9.0"}
+    payload = response.json()
+    assert payload["status"] == "ok"
+    assert payload["project"] == "ScopeForge"
+    assert payload["version"] == "0.9.0"
+    assert [item["id"] for item in payload["providers"]] == ["ipwhois", "ipapi"]
+    assert all("api_key" not in item for item in payload["providers"])
 
 
 def test_dashboard_contains_all_sixteen_modules():
