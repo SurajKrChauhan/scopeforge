@@ -1,8 +1,10 @@
-"""Public IP intelligence lookup with strict address validation."""
+"""Public IP intelligence lookup with validation and provider failover."""
 from ipaddress import ip_address
 
+from app.providers.base import ProviderSettings
+from app.providers.ipapi import IPApiProvider
 from app.providers.ipwhois import IPWhoIsProvider
-from app.providers.registry import ProviderRegistry
+from app.providers.service import ProviderService
 
 
 class InvalidIPAddress(ValueError):
@@ -18,17 +20,17 @@ def validate_public_ip(value: str):
 
     if not address.is_global:
         raise InvalidIPAddress("Only globally routable public IP addresses are allowed.")
-
     return address
 
 
-# Explicit composition: providers are allowlisted here, never loaded from user input.
-provider_registry = ProviderRegistry()
-provider_registry.register(IPWhoIsProvider())
+# Keep the established provider first; the secondary source is opt-in.
+provider_service = ProviderService([
+    IPWhoIsProvider(),
+    IPApiProvider(ProviderSettings.from_env("ipapi", default_enabled=False)),
+])
 
 
 async def lookup_public_ip(value: str) -> dict:
-    """Look up a validated public IP through the registered provider adapter."""
+    """Return cached data or try enabled public IP providers in priority order."""
     address = validate_public_ip(value)
-    provider = provider_registry.get("ipwhois")
-    return await provider.lookup(address.compressed)
+    return await provider_service.lookup(address.compressed)
