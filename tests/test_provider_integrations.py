@@ -101,3 +101,47 @@ def test_provider_settings_reject_unsafe_limits():
         ProviderSettings("example", True, timeout_seconds=0)
     with pytest.raises(ValueError):
         ProviderSettings("example", True, max_response_bytes=10_000_000)
+
+
+def test_ipapi_provider_normalizes_response(monkeypatch):
+    from app.providers.ipapi import IPApiProvider
+
+    async def fake_fetch(url, **kwargs):
+        payload = {
+            "ip": "8.8.8.8",
+            "version": "IPv4",
+            "country_name": "United States",
+            "region": "California",
+            "city": "Mountain View",
+            "org": "Example Network",
+            "latitude": 37.4,
+            "longitude": -122.1,
+        }
+        return json.dumps(payload).encode(), 200, {}, "203.0.113.11"
+
+    monkeypatch.setattr("app.providers.ipapi.fetch_public_https", fake_fetch)
+    provider = IPApiProvider(ProviderSettings("ipapi", True))
+    result = asyncio.run(provider.lookup("8.8.8.8"))
+    assert result["ip"] == "8.8.8.8"
+    assert result["country"] == "United States"
+    assert result["isp"] == "Example Network"
+
+
+def test_ipapi_provider_rejects_redirects(monkeypatch):
+    from app.providers.ipapi import IPApiProvider
+
+    async def fake_fetch(url, **kwargs):
+        return b"{}", 302, {}, "203.0.113.11"
+
+    monkeypatch.setattr("app.providers.ipapi.fetch_public_https", fake_fetch)
+    provider = IPApiProvider(ProviderSettings("ipapi", True))
+    with pytest.raises(ProviderError, match="redirected"):
+        asyncio.run(provider.lookup("8.8.8.8"))
+
+
+def test_ipapi_provider_is_disabled_by_default(monkeypatch):
+    from app.providers.ipapi import IPApiProvider
+
+    monkeypatch.delenv("SCOPEFORGE_PROVIDER_IPAPI_ENABLED", raising=False)
+    provider = IPApiProvider()
+    assert provider.enabled is False
