@@ -7,7 +7,7 @@ from pathlib import Path
 import os
 from urllib.parse import quote, urlsplit
 
-from app.modules.ip_intelligence import InvalidIPAddress, lookup_public_ip
+from app.modules.ip_intelligence import InvalidIPAddress, lookup_public_ip, provider_service
 from app.modules.domain_intelligence import InvalidTarget, lookup_dns, reverse_dns, inspect_tls
 from app.modules.local_analysis import analyze_password, parse_email_headers
 from app.modules.web_inspection import InvalidTarget as InvalidWebTarget, inspect_security_headers, inspect_robots_sitemap, fetch_public_page
@@ -53,7 +53,7 @@ async def root():
 
 @app.get("/health",tags=["System"])
 async def health():
-    return {"status":"ok","project":"ScopeForge","version":app.version}
+    return {"status":"ok","project":"ScopeForge","version":app.version,"providers":provider_service.health_status()}
 
 
 def _bearer_token(authorization: str | None) -> str:
