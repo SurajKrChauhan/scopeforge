@@ -257,3 +257,8 @@ A signed-in user can call `POST /api/v1/auth/change-password` with the current a
 ## Modular public-data providers
 
 External public-data integrations use explicit adapters with bounded HTTPS requests, response validation, optional environment-based configuration and normalized output. The existing ipwho.is public IP lookup remains enabled by default for compatibility; set `SCOPEFORGE_PROVIDER_IPWHOIS_ENABLED=false` to disable it. New providers should be opt-in and disabled by default. See [provider integration documentation](docs/provider-integrations.md) for the adapter contract, safe implementation checklist and configuration rules.
+
+
+### Provider resilience
+
+IP lookups support ordered provider fallback, a 60-second circuit breaker after repeated failures, safe provider-health metadata and a bounded five-minute in-memory cache. The optional ipapi.co fallback is disabled by default; enable it with `SCOPEFORGE_PROVIDER_IPAPI_ENABLED=true`. See [provider integration documentation](docs/provider-integrations.md).
