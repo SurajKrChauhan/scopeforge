@@ -79,3 +79,19 @@ Review the [ScopeForge threat model](threat-model.md) before public deployment a
 ## Security regression tests and staging assessment
 
 Use the [security regression testing plan](security-regression-testing.md) to run local automated checks and prepare a separately authorized staging assessment. Passing CI is not an external penetration test or deployment certification.
+
+
+## Reference TLS reverse proxy
+
+A hardened Nginx example is provided at [deploy/nginx/scopeforge.conf](../deploy/nginx/scopeforge.conf). It redirects HTTP to HTTPS, permits TLS 1.2/1.3 only, disables TLS session tickets, sets baseline browser security headers, bounds request size/timeouts, and forwards the HTTPS scheme to the loopback-bound application.
+
+Before use:
+
+- Replace the example hostname and install valid certificate/key files; never commit private keys.
+- Use a maintained Nginx release that supports the included HTTP/2 syntax.
+- Keep the application port private and reachable only from the trusted proxy.
+- Set `FORWARDED_ALLOW_IPS` to the actual proxy peer address seen by Uvicorn (the example assumes a host-local proxy).
+- Verify certificate chain, hostname, validity, renewal, and external TLS protocol/cipher posture with an authorized deployment check.
+- HSTS is enabled in the example. Use it only after HTTPS is fully operational for the hostname; do not add `includeSubDomains` or preload until every affected subdomain is HTTPS-ready.
+
+The automated test checks that the reference file retains its baseline directives. It does not parse Nginx syntax, inspect a live certificate, prove the deployed proxy uses this file, or perform an external TLS scan. Run `nginx -t` after adapting the file and verify the actual staging deployment.
