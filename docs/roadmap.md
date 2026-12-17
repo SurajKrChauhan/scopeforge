@@ -138,5 +138,5 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Add optional Redis-backed atomic API rate limiting shared across workers and replicas
 - [x] Hash client identifiers before storing shared rate-limit keys and fail closed when the configured backend is unavailable
 - [x] Validate shared-rate-limit configuration and document deployment, privacy and outage behavior
-- [ ] Add centralized operational metrics and alerting for API errors, throttling and provider/backend availability
+- [x] Add token-protected Prometheus metrics for API errors, latency, throttling, provider health and backend availability; provide starter alert rules
 - [ ] Define deployment log retention, access controls and operational incident-response procedures
