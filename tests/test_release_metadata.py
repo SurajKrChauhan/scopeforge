@@ -279,3 +279,14 @@ def test_release_consumer_instructions_include_container_sbom():
     process = (ROOT / "docs" / "release-process.md").read_text(encoding="utf-8")
     assert "container-image SBOM" in process
     assert "scopeforge-container-sbom.cyclonedx.json" in process
+
+def test_all_github_workflow_actions_are_pinned_to_full_commit_shas():
+    workflows = ROOT / ".github" / "workflows"
+    action_pattern = re.compile(r"^\\s*uses:\\s*([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)@([^\\s#]+)", re.MULTILINE)
+    references = []
+    for workflow in sorted(workflows.glob("*.yml")):
+        content = workflow.read_text(encoding="utf-8")
+        references.extend((workflow.name, action, ref) for action, ref in action_pattern.findall(content))
+    assert references, "Expected GitHub Actions references in workflow files"
+    unpinned = [f"{filename}: {action}@{ref}" for filename, action, ref in references if not re.fullmatch(r"[0-9a-f]{40}", ref)]
+    assert not unpinned, "Every external GitHub Action must use a full 40-character commit SHA: " + ", ".join(unpinned)
