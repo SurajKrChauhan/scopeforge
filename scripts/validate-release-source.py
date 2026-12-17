@@ -5,7 +5,7 @@ import re
 import tarfile
 from pathlib import PurePosixPath
 
-FORBIDDEN_NAMES = {".env", ".env.local", ".env.production", "id_rsa", "id_ed25519"}
+FORBIDDEN_NAMES = {".npmrc", ".pypirc", "credentials", "credentials.json", "secrets.json", "service-account.json", "id_rsa", "id_ed25519"}
 FORBIDDEN_SUFFIXES = (".sqlite", ".sqlite3", ".db", ".pem", ".key", ".p12", ".pfx")
 PRIVATE_KEY_MARKER = re.compile(rb"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----")
 
@@ -20,12 +20,17 @@ def validate_archive(path: str) -> None:
             if not (member.isfile() or member.isdir()):
                 raise ValueError(f"unsupported archive entry type: {name!r}")
             basename = candidate.name.lower()
-            if basename in FORBIDDEN_NAMES or basename.endswith(FORBIDDEN_SUFFIXES):
+            if basename.startswith(".env") or basename in FORBIDDEN_NAMES or basename.endswith(FORBIDDEN_SUFFIXES):
                 raise ValueError(f"forbidden secret or local-state path: {name}")
             if member.isfile():
                 stream = archive.extractfile(member)
-                if stream is not None and PRIVATE_KEY_MARKER.search(stream.read()):
-                    raise ValueError(f"private-key material detected in source archive: {name}")
+                if stream is not None:
+                    overlap = b""
+                    while chunk := stream.read(65536):
+                        sample = overlap + chunk
+                        if PRIVATE_KEY_MARKER.search(sample):
+                            raise ValueError(f"private-key material detected in source archive: {name}")
+                        overlap = sample[-128:]
 
 
 def main() -> int:
