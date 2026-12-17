@@ -54,27 +54,44 @@ Use a maintained reverse proxy to terminate TLS and redirect HTTP to HTTPS. The 
 
 Verify that the browser session cookie is Secure, HttpOnly and SameSite=Strict. See [deployment security checklist](deployment-security.md) for the full proxy and cookie checks.
 
-## 5. Persistent data and backups
+## 5. Persistent data and verified backups
 
 SQLite is stored at `/app/data/scopeforge.db` in the named Docker volume `scopeforge_data`. The volume survives container recreation and ordinary image updates. Removing the volume deletes account and activity data.
 
-For a consistent backup, stop the service briefly and archive the volume:
+ScopeForge includes a backup utility that uses SQLite's online backup API, checks database integrity and required account tables, writes backup files with owner-only permissions, and atomically publishes a completed backup. Create backups while the service is stopped so the one-off container has exclusive access to the database:
 
 ```bash
+mkdir -p backups
 docker compose stop scopeforge
-docker run --rm -v scopeforge_data:/source:ro -v "$PWD/backups:/backup" alpine:3.20 sh -c 'tar -czf /backup/scopeforge-data-$(date +%Y%m%d-%H%M%S).tar.gz -C /source .'
+docker compose run --rm --no-deps \
+  -v "$PWD/backups:/backups" \
+  --entrypoint python scopeforge \
+  -m app.backup backup --destination "/backups/scopeforge-$(date +%Y%m%d-%H%M%S).sqlite3"
 docker compose start scopeforge
 ```
 
-Keep backups encrypted, access-controlled and outside the application host. Test restoration periodically. To restore, stop the service, preserve a copy of the current volume, then extract the chosen archive:
+Verify a backup at any time:
+
+```bash
+docker compose run --rm --no-deps \
+  -v "$PWD/backups:/backups:ro" \
+  --entrypoint python scopeforge \
+  -m app.backup verify --source "/backups/REPLACE_WITH_BACKUP_FILE.sqlite3"
+```
+
+To restore, first stop ScopeForge and preserve a fresh backup of the current database. Then restore the chosen verified backup and restart the service:
 
 ```bash
 docker compose stop scopeforge
-docker run --rm -v scopeforge_data:/target -v "$PWD/backups:/backup:ro" alpine:3.20 sh -c 'tar -xzf /backup/REPLACE_WITH_BACKUP_FILE.tar.gz -C /target'
+docker compose run --rm --no-deps \
+  -v "$PWD/backups:/backups:ro" \
+  --entrypoint python scopeforge \
+  -m app.backup restore --source "/backups/REPLACE_WITH_BACKUP_FILE.sqlite3"
 docker compose start scopeforge
+curl --fail http://127.0.0.1:8000/health/ready
 ```
 
-Replace the archive filename with the backup you intend to restore. Do not delete the volume during routine updates.
+The restore command validates the source before replacing the destination and uses an atomic file replacement. Never run restore while the application is active. Keep backups encrypted, access-controlled and outside the application host; they contain account records and password hashes. Periodically test restoration on a separate instance. Do not delete the named volume during routine updates.
 
 ## 6. Update the application
 
@@ -102,6 +119,7 @@ Do not use `docker compose down --volumes` unless you intentionally want to perm
 
 - **Container keeps restarting:** inspect `docker compose logs --tail=200 scopeforge`; verify environment syntax and writable named-volume mount.
 - **Health check fails:** inspect `docker inspect scopeforge` and application logs.
+- **Backup verification fails:** do not restore that file; retain the live database and create a new backup after checking disk space and application logs.
 - **Verification/reset email is not received:** verify SMTP settings, sender authorization, outbound SMTP connectivity and `SCOPEFORGE_PUBLIC_URL`.
 - **Secure cookies are missing behind proxy:** confirm TLS termination, trusted forwarded headers and exact `FORWARDED_ALLOW_IPS`.
 - **Database disappears after recreation:** confirm the `scopeforge_data` named volume is mounted and avoid `down --volumes`.
