@@ -1,7 +1,6 @@
 """Production deployment configuration validation.
 
-Validation is intentionally side-effect free so operators and tests can inspect
-configuration without exposing secret values in diagnostics.
+Validation is side-effect free and diagnostics never include secret values.
 """
 import ipaddress
 import os
@@ -12,7 +11,8 @@ _TRUE = {"1", "true", "yes", "on"}
 _FALSE = {"0", "false", "no", "off", ""}
 _PLACEHOLDER_SECRETS = {
     "changeme", "change-me", "secret", "password", "your-secret-here",
-    "replace-me", "replace_this", "example-token", "your-token-here", "your-api-token",
+    "replace-me", "replace_this", "example-token", "your-token-here",
+    "your-api-token", "your-domain",
 }
 
 
@@ -22,7 +22,19 @@ def _env(source, key, default=""):
 
 def _is_public_hostname(hostname):
     host = (hostname or "").rstrip(".").lower()
-    if not host or host == "localhost" or host.endswith((".localhost", ".local", ".test", ".invalid")):
+    reserved_examples = {
+        "example.com", "example.net", "example.org",
+        "your-domain.example",
+    }
+    if (
+        not host
+        or host in reserved_examples
+        or host.endswith((
+            ".example", ".example.com", ".example.net", ".example.org",
+            ".localhost", ".local", ".test", ".invalid",
+        ))
+        or host == "localhost"
+    ):
         return False
     try:
         address = ipaddress.ip_address(host)
@@ -32,11 +44,7 @@ def _is_public_hostname(hostname):
 
 
 def validate_configuration(source=None):
-    """Return (errors, warnings) for deployment environment values.
-
-    Error messages identify setting names only; values and credentials are
-    never copied into diagnostics.
-    """
+    """Return (errors, warnings) for deployment environment values."""
     env = os.environ if source is None else source
     errors = []
     warnings = []
@@ -99,10 +107,22 @@ def validate_configuration(source=None):
     smtp_from = _env(env, "SCOPEFORGE_EMAIL_FROM")
     if bool(smtp_user) != bool(smtp_password):
         errors.append("SCOPEFORGE_SMTP_USERNAME and SCOPEFORGE_SMTP_PASSWORD must be configured together.")
+    if smtp_password and (
+        smtp_password.lower() in _PLACEHOLDER_SECRETS
+        or len(set(smtp_password)) < 4
+    ):
+        errors.append("SCOPEFORGE_SMTP_PASSWORD must not be a placeholder or repeated-character value.")
     if smtp_host and not smtp_from:
         errors.append("SCOPEFORGE_EMAIL_FROM is required when SCOPEFORGE_SMTP_HOST is configured.")
     if (smtp_user or smtp_password or smtp_from) and not smtp_host:
         errors.append("SCOPEFORGE_SMTP_HOST is required when SMTP credentials or sender are configured.")
+    if smtp_host:
+        try:
+            smtp_port = int(_env(env, "SCOPEFORGE_SMTP_PORT", "587"))
+            if not 1 <= smtp_port <= 65535:
+                raise ValueError
+        except ValueError:
+            errors.append("SCOPEFORGE_SMTP_PORT must be an integer between 1 and 65535.")
 
     smtp_ssl = _env(env, "SCOPEFORGE_SMTP_SSL", "false").lower()
     smtp_starttls = _env(env, "SCOPEFORGE_SMTP_STARTTLS", "true").lower()
