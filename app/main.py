@@ -258,6 +258,31 @@ async def current_account(request: Request, authorization: str | None = Header(d
     return {"user": user}
 
 
+@app.get("/api/v1/auth/export", tags=["Account Privacy"])
+async def export_current_account(request: Request):
+    """Download the authenticated account profile and privacy-safe activity history."""
+    database.initialize_database()
+    user = _account_user(request)
+    exported = database.export_account_data(user["id"])
+    if not exported:
+        raise HTTPException(status_code=404, detail="Account not found.")
+    return {"project": "ScopeForge", "exported_at": database._utc_now().isoformat(), **exported}
+
+
+@app.delete("/api/v1/auth/account", tags=["Account Privacy"])
+async def delete_current_account(payload: dict, request: Request, response: Response):
+    """Permanently delete the authenticated account after confirming its password."""
+    database.initialize_database()
+    user = _account_user(request)
+    password = payload.get("current_password", "")
+    if not isinstance(password, str):
+        raise HTTPException(status_code=400, detail="Current password must be text.")
+    if not database.delete_account(user["id"], password):
+        raise HTTPException(status_code=401, detail="Current password is incorrect.")
+    _clear_account_session_cookies(response, request)
+    return {"status": "account_deleted", "message": "Account and associated activity data were permanently deleted."}
+
+
 @app.post("/api/v1/auth/logout", tags=["Account"])
 async def logout_account(request: Request, response: Response, authorization: str | None = Header(default=None)):
     database.initialize_database()
