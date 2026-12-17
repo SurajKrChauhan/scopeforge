@@ -13,6 +13,7 @@ EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 SESSION_DAYS = 7
 SESSION_MAX_ACTIVE_PER_USER = 20
 SESSION_RETAIN_DAYS = 30
+AUTH_TOKEN_RETAIN_DAYS = 30
 PASSWORD_RESET_MINUTES = 30
 EMAIL_VERIFICATION_HOURS = 24
 SCRYPT_N = 2**14
@@ -97,6 +98,16 @@ def initialize_database() -> None:
 
 def _utc_now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def _prune_auth_tokens(db: sqlite3.Connection, now: datetime) -> None:
+    """Remove expired or consumed recovery tokens after a 30-day audit window."""
+    cutoff = (now - timedelta(days=AUTH_TOKEN_RETAIN_DAYS)).isoformat()
+    for table in ("password_reset_tokens", "email_verification_tokens"):
+        db.execute(
+            f"DELETE FROM {table} WHERE expires_at <= ? OR (used_at IS NOT NULL AND used_at <= ?)",
+            (cutoff, cutoff),
+        )
 
 
 def _hash_password(password: str, salt: bytes | None = None) -> str:
@@ -367,6 +378,7 @@ def create_password_reset(email: str) -> tuple[str, str] | None:
     expires = now + timedelta(minutes=PASSWORD_RESET_MINUTES)
     with connect() as db:
         db.execute("BEGIN IMMEDIATE")
+        _prune_auth_tokens(db, now)
         user = db.execute(
             "SELECT id, email FROM users WHERE email = ? COLLATE NOCASE",
             (normalized,),
@@ -427,6 +439,7 @@ def create_email_verification(user_id: int) -> tuple[str, str] | None:
     expires = now + timedelta(hours=EMAIL_VERIFICATION_HOURS)
     with connect() as db:
         db.execute("BEGIN IMMEDIATE")
+        _prune_auth_tokens(db, now)
         user = db.execute(
             "SELECT email, email_verified FROM users WHERE id = ?", (user_id,)
         ).fetchone()
