@@ -101,3 +101,8 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Add OCI version, license and source metadata to Docker images
 - [x] Document the release checklist and security vulnerability reporting process
 - [x] Add a contributor pull-request checklist
+
+
+## Session lifecycle hardening
+- [x] Cap active sessions per account and prune long-expired/revoked session records on issuance
+- [x] Add regression tests for session limits and retention cleanup
