@@ -116,21 +116,75 @@ class RequestSizeLimitMiddleware:
 
 
 class RateLimitAuditMiddleware:
-    """Apply a per-client sliding-window limit to API routes.
+    """Apply a per-client sliding-window limit with optional shared Redis state.
 
-    Client addresses are used only as transient in-memory rate-limit keys.
-    They are never written to logs or persisted.
+    Without Redis, the limiter remains process-local. When Redis is configured,
+    every API worker uses one atomic Redis sorted-set operation. Redis keys use
+    an HMAC of the client address; raw addresses are never sent to Redis.
     """
 
-    def __init__(self, app, requests: int = 60, window_seconds: int = 60):
+    _REDIS_SCRIPT = """
+    local clock = redis.call('TIME')
+    local now = (tonumber(clock[1]) * 1000) + math.floor(tonumber(clock[2]) / 1000)
+    local window = tonumber(ARGV[1])
+    local maximum = tonumber(ARGV[2])
+    redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', now - window)
+    local count = redis.call('ZCARD', KEYS[1])
+    if count >= maximum then
+        local oldest = redis.call('ZRANGE', KEYS[1], 0, 0, 'WITHSCORES')
+        local retry = math.max(1, math.ceil((tonumber(oldest[2]) + window - now) / 1000))
+        redis.call('PEXPIRE', KEYS[1], window)
+        return {0, retry}
+    end
+    redis.call('ZADD', KEYS[1], now, ARGV[3])
+    redis.call('PEXPIRE', KEYS[1], window)
+    return {1, 0}
+    """
+
+    def __init__(self, app, requests: int = 60, window_seconds: int = 60,
+                 redis_client=None, redis_url: str | None = None,
+                 hash_secret: str | None = None):
+        import os
         self.app = app
         self.requests = requests
         self.window_seconds = window_seconds
         self._hits = {}
         self._lock = asyncio.Lock()
         self._operations = 0
+        configured_url = redis_url if redis_url is not None else os.environ.get("SCOPEFORGE_RATE_LIMIT_REDIS_URL", "").strip()
+        self._hash_secret = hash_secret if hash_secret is not None else os.environ.get("SCOPEFORGE_RATE_LIMIT_HASH_SECRET", "")
+        self._redis_client = redis_client
+        if configured_url and self._redis_client is None:
+            from redis.asyncio import Redis
+            self._redis_client = Redis.from_url(
+                configured_url,
+                decode_responses=False,
+                socket_connect_timeout=2,
+                socket_timeout=2,
+                health_check_interval=30,
+            )
 
-    async def _allowed(self, client_key: str, now: float) -> tuple[bool, int]:
+    async def _allowed(self, client_key: str, now: float, request_id: str | None = None) -> tuple[bool, int]:
+        if self._redis_client is not None:
+            import hashlib
+            import hmac
+            if len(self._hash_secret) < 32:
+                raise RuntimeError("Shared rate-limit key hashing is not configured.")
+            digest = hmac.new(
+                self._hash_secret.encode("utf-8"),
+                client_key.encode("utf-8"),
+                hashlib.sha256,
+            ).hexdigest()
+            result = await self._redis_client.eval(
+                self._REDIS_SCRIPT,
+                1,
+                "scopeforge:rate-limit:" + digest,
+                self.window_seconds * 1000,
+                self.requests,
+                request_id or uuid.uuid4().hex,
+            )
+            return bool(int(result[0])), int(result[1])
+
         async with self._lock:
             hits = self._hits.setdefault(client_key, deque())
             cutoff = now - self.window_seconds
@@ -162,8 +216,32 @@ class RateLimitAuditMiddleware:
 
         client = scope.get("client")
         client_key = str(client[0]) if client else "unknown"
-        allowed, retry_after = await self._allowed(client_key, time.monotonic())
         request_id = uuid.uuid4().hex
+        try:
+            allowed, retry_after = await self._allowed(client_key, time.monotonic(), request_id)
+        except Exception:
+            # Never silently fall back to per-process state when a configured
+            # shared limiter is unavailable; that would permit limit bypasses.
+            body = b'{"detail":"Shared API rate limiting is temporarily unavailable.","request_id":"' + request_id.encode("ascii") + b'"}'
+            await send({
+                "type": "http.response.start",
+                "status": 503,
+                "headers": [
+                    (b"content-type", b"application/json"),
+                    (b"content-length", str(len(body)).encode("ascii")),
+                    (b"x-request-id", request_id.encode("ascii")),
+                    (b"retry-after", b"5"),
+                ],
+            })
+            await send({"type": "http.response.body", "body": body})
+            logger.error("api_rate_limit_backend_unavailable", extra={
+                "event": "api_rate_limit_backend_unavailable",
+                "request_id": request_id,
+                "status_code": 503,
+                "method": scope.get("method", ""),
+            })
+            return
+
         if not allowed:
             body = json.dumps({
                 "detail": "API rate limit exceeded. Please wait before retrying.",
@@ -211,7 +289,6 @@ class RateLimitAuditMiddleware:
                 "status_code": status_code,
                 "duration_ms": round((time.monotonic() - started) * 1000, 2),
             })
-
 
 class ApiTokenMiddleware:
     """Require an account session for tools, with an optional operator token.
