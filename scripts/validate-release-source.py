@@ -15,7 +15,7 @@ def validate_archive(path: str) -> None:
         for member in archive.getmembers():
             name = member.name
             candidate = PurePosixPath(name)
-            if candidate.is_absolute() or not name or any(part in {"", ".", ".."} for part in name.split("/")):
+            if candidate.is_absolute() or not name or any(part in {".", ".."} for part in candidate.parts):
                 raise ValueError(f"unsafe archive path: {name!r}")
             if not (member.isfile() or member.isdir()):
                 raise ValueError(f"unsupported archive entry type: {name!r}")
