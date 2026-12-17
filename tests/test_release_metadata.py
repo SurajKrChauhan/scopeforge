@@ -66,7 +66,7 @@ def test_tagged_release_workflow_packages_artifacts_and_verifies_checksums():
     assert "scopeforge-container-sbom.cyclonedx.json" in workflow
     assert "SHA256SUMS" in workflow
     assert "sha256sum --check SHA256SUMS" in workflow
-    assert "actions/upload-artifact@v7" in workflow
+    assert "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9" in workflow
     assert "retention-days: 30" in workflow
     assert "if-no-files-found: error" in workflow
 
@@ -76,7 +76,7 @@ def test_tagged_release_workflow_generates_and_verifies_signed_provenance():
     assert "id-token: write" in workflow
     assert "attestations: write" in workflow
     assert "artifact-metadata: write" in workflow
-    assert "uses: actions/attest@v4" in workflow
+    assert "uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6" in workflow
     assert "subject-path: dist/*" in workflow
     assert "gh attestation verify" in workflow
     assert "--signer-workflow" in workflow
