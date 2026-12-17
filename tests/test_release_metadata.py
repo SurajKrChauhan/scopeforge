@@ -273,3 +273,9 @@ def test_consumer_verification_script_propagates_attestation_failure(tmp_path):
     assert result.returncode == 23
     assert "attestation verify" in marker.read_text(encoding="utf-8")
     assert "All supplied artifacts passed" not in result.stdout
+
+
+def test_release_consumer_instructions_include_container_sbom():
+    process = (ROOT / "docs" / "release-process.md").read_text(encoding="utf-8")
+    assert "container-image SBOM" in process
+    assert "scopeforge-container-sbom.cyclonedx.json" in process
