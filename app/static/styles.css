@@ -69,3 +69,14 @@
 #email-verification-panel button{border:1px solid var(--line);background:#1b2844;color:#e4e0ff;padding:10px 12px;border-radius:9px;font:600 11px Manrope;cursor:pointer}
 #verification-note{color:var(--muted);line-height:1.5}
 @media(max-width:520px){#email-verification-panel{grid-template-columns:1fr}}
+
+.provider-panel{margin-top:24px;border:1px solid #5c75a855;border-radius:17px;padding:22px;background:linear-gradient(145deg,#111c30e8,#0b1324ed)}
+.provider-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:14px}.provider-heading h2{font-size:21px;margin:7px 0}.provider-heading p{font-size:11px;line-height:1.6;color:var(--muted);margin:8px 0}
+.provider-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:16px 0}.provider-metric{padding:12px;border:1px solid var(--line);border-radius:10px;background:#0b1223}
+.provider-metric strong{display:block;font:600 20px 'DM Mono';color:#d8d1ff}.provider-metric small{display:block;margin-top:5px;font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.7px}
+.provider-list{display:grid;gap:8px}.provider-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px;border:1px solid var(--line);border-radius:10px;background:#0b1223}
+.provider-details{display:grid;gap:5px;min-width:0}.provider-details strong{font-size:12px}.provider-details small{font:9px/1.6 'DM Mono';color:var(--muted);overflow-wrap:anywhere}
+.provider-state{font:9px 'DM Mono';padding:6px 8px;border:1px solid var(--line);border-radius:20px;color:#b9c7e2;white-space:nowrap}
+.provider-state[data-health="available"]{color:#8ce0c2;border-color:#3a987466}.provider-state[data-health="degraded"],.provider-state[data-health="circuit_open"]{color:#ffc18b;border-color:#c27a4566}.provider-state[data-health="disabled"]{color:#9aa6bd}
+.provider-footnote{display:block;color:var(--muted);font-size:9px;line-height:1.6;margin-top:13px}
+@media(max-width:600px){.provider-panel{padding:16px}.provider-heading{flex-direction:column}.provider-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.provider-row{align-items:flex-start}.provider-state{font-size:8px}}
