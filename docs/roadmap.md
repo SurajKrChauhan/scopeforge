@@ -58,7 +58,7 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Explicit CORS origin allowlist (disabled by default; wildcard rejected)
 - [x] Localhost-only Compose port binding and trusted forwarded-header configuration example
 - [x] Reverse-proxy/HTTPS deployment security checklist
-- [ ] Container deployment and deployment guide
+- [x] Container deployment guide, Compose validation and runtime health smoke test in CI
 - [ ] Accessibility and mobile UI improvements
 
 ## Safety requirements
