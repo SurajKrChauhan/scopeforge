@@ -238,5 +238,6 @@ A feature is complete only after implementation, automated tests, and documentat
 ## Container image security
 - [x] Build the container image in CI and scan OS/application-library vulnerabilities on pull requests, main-branch pushes, weekly schedule and manual dispatch
 - [x] Upload Trivy SARIF findings to GitHub code scanning and fail CI for fixable HIGH/CRITICAL findings
+- [x] Retain per-run Trivy SARIF/JSON reports and a CycloneDX SBOM for the exact built image as uniquely named 30-day CI artifacts; validate report structure and record commit/run metadata
 - [ ] Review scan findings and remediate any applicable vulnerabilities; re-run scans after base-image/dependency updates
 
