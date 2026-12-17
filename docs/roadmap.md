@@ -87,3 +87,10 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Return generic readiness failures without leaking internal database details
 - [x] Add automated readiness success/failure tests
 - [x] Document health-probe behavior and privacy-safe request-ID troubleshooting
+
+
+## Automated security testing
+- [x] Add a dedicated GitHub Actions dependency vulnerability audit for the Python requirements
+- [x] Add scheduled and manually triggerable security scans
+- [x] Add CodeQL static analysis for Python and JavaScript/TypeScript
+- [x] Document security workflow behavior and remediation expectations
