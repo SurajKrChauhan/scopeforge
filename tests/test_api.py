@@ -72,3 +72,16 @@ def test_configured_api_token_allows_authorized_api_request(monkeypatch):
     )
     assert response.status_code == 200
     assert response.json()["provider"] == "test"
+
+
+def test_provider_status_endpoint_returns_safe_dashboard_snapshot(monkeypatch):
+    monkeypatch.setenv("SCOPEFORGE_API_TOKEN", "scopeforge-test-token-32-chars-minimum")
+    expected = {"lookups": 3, "cache_hits": 1, "cache_misses": 2, "failovers": 1,
+        "cache": {"entries": 1, "capacity": 512, "ttl_seconds": 300},
+        "providers": [{"id": "ipwhois", "name": "ipwho.is", "enabled": True, "health": "available",
+            "requests": 2, "successes": 1, "failures": 1, "last_success_age_seconds": 4, "last_failure_age_seconds": 8}]}
+    monkeypatch.setattr(main.provider_service, "dashboard_status", lambda: expected)
+    response = client.get("/api/v1/providers/status", headers={"Authorization": "Bearer scopeforge-test-token-32-chars-minimum"})
+    assert response.status_code == 200
+    assert response.json() == expected
+    assert "api_key" not in response.text
