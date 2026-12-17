@@ -112,3 +112,9 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Prune expired and long-consumed password-reset/email-verification token records during token issuance
 - [x] Keep a 30-day operational retention window and preserve recent records
 - [x] Add automated regression coverage for both token tables
+
+
+## Production cookie configuration hardening
+- [x] Set Secure on session and CSRF cookies when the public deployment URL uses HTTPS, including TLS-terminating proxy deployments
+- [x] Provide an explicit secure-cookie override for deployments without a public URL setting
+- [x] Apply matching Secure attributes when clearing cookies and add regression coverage
