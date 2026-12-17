@@ -34,7 +34,7 @@ ScopeForge is an open-source, modular toolkit for ethical research, network inte
 | Optional API bearer token | Provides a separate single-operator access gate configured through the environment. |
 | Request audit events | Logs request ID, method, status and duration without logging client IP, URL, query or request body. |
 
-The responsive dashboard is served at `/`; interactive API documentation is at `/docs`, and the health endpoint is `/health`. Tool API routes require a signed-in account session (or the optional operator token when configured).
+The responsive dashboard is served at `/`; interactive API documentation is at `/docs`, the OpenAPI schema is at `/openapi.json`, and the health endpoint is `/health`. See the [API quickstart and endpoint guide](docs/api.md) for authentication examples, request limits and response headers. Tool API routes require a signed-in account session (or the optional operator token when configured).
 
 ## Run locally
 
