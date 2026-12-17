@@ -175,4 +175,4 @@ A feature is complete only after implementation, automated tests, and documentat
 ## Release provenance and verification
 - [x] Generate Sigstore-backed SLSA build provenance for tagged release candidate artifacts
 - [x] Verify each source, image archive, SBOM and checksum artifact against the expected repository workflow identity
-- [ ] Document and exercise independent verification against a downloaded artifact from a completed tagged release
+- [x] Provide a consumer-side helper to verify SHA-256 manifests and expected GitHub workflow attestations\n- [ ] Exercise independent verification against a downloaded artifact from a completed tagged release
