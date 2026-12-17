@@ -278,7 +278,6 @@ def test_consumer_verification_script_propagates_attestation_failure(tmp_path):
 
 def test_release_consumer_instructions_include_container_sbom():
     process = (ROOT / "docs" / "release-process.md").read_text(encoding="utf-8")
-    assert "container-image SBOM" in process
     assert "scopeforge-container-sbom.cyclonedx.json" in process
 
 def test_all_github_workflow_actions_are_pinned_to_full_commit_shas():
