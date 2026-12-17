@@ -48,3 +48,8 @@ Login, password-reset request and email-verification request throttles use proce
 ## Session lifecycle controls
 
 A newly issued account session transactionally prunes expired sessions and revoked sessions older than 30 days. It also enforces a maximum of 20 active sessions per account by revoking the oldest active sessions before inserting the new one. Session tokens are stored only as SHA-256 hashes. Users can inspect active-session metadata and revoke individual sessions or all other sessions from the account controls. A new login may therefore sign out the oldest device when the account already has the active-session limit.
+
+
+## Recovery-token retention
+
+Password-reset and email-verification tokens are stored only as SHA-256 hashes. On each token issuance, the application prunes expired tokens and consumed tokens whose expiry/consumption timestamp is older than 30 days. Recently expired or consumed records are retained for a short operational window; raw token values are never persisted. Cleanup runs transactionally with issuance and is safe to repeat.
