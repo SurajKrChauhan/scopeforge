@@ -63,3 +63,7 @@ The script is a consumer-side helper and does not download files, authenticate t
 
 
 The consumer helper is covered by local integration tests using temporary artifacts and a stub GitHub CLI. Tests verify the expected signer on valid input, and reject modified or unlisted files and files outside the manifest directory before invoking GitHub. A separate negative test confirms that a failed GitHub attestation command returns a non-zero result and never prints the success message. These tests validate local failure handling; they do not simulate GitHub's cryptographic verification service. The release workflow also checks that the generated container SBOM is CycloneDX JSON with a non-empty component inventory before checksumming and attesting it.
+
+## GitHub Actions supply-chain pinning
+
+All external GitHub Actions used by repository workflows are pinned to full 40-character commit SHAs rather than mutable version tags. This makes the action code selected by a workflow reviewable and prevents a moved tag from silently changing the dependency. When updating an action, verify the intended upstream release/tag and resolve it to its full commit SHA, review the upstream change and permissions, update the pin, and run the workflow checks. The repository regression test rejects non-SHA action references in workflow YAML. SHA pinning improves immutability but does not by itself prove an action is safe; continue reviewing upstream code, transitive dependencies, and requested permissions.
