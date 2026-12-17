@@ -74,3 +74,8 @@ Use the [outbound egress policy guide](egress-policy.md) to configure host/conta
 ## Threat model
 
 Review the [ScopeForge threat model](threat-model.md) before public deployment and whenever authentication, data flows, providers, outbound networking or deployment topology changes. It documents current controls and known gaps; it is not an independent penetration test or production certification.
+
+
+## Security regression tests and staging assessment
+
+Use the [security regression testing plan](security-regression-testing.md) to run local automated checks and prepare a separately authorized staging assessment. Passing CI is not an external penetration test or deployment certification.
