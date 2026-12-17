@@ -65,3 +65,25 @@ def test_security_header_classification():
     assert result["count_present"] == 2
     assert "HSTS" in result["present"]
     assert "Content Security Policy" in result["missing"]
+
+
+
+def test_public_page_rejects_redirect_without_following_it(monkeypatch):
+    import asyncio
+
+    from app.modules import web_inspection
+
+    calls = []
+
+    monkeypatch.setattr(web_inspection, "validate_public_https_url", lambda value: "https://example.com/")
+
+    async def fake_fetch(url, **kwargs):
+        calls.append(url)
+        return b"", 302, httpx.Headers({"location": "http://127.0.0.1/admin"}), "8.8.8.8"
+
+    monkeypatch.setattr(web_inspection, "fetch_public_https", fake_fetch)
+
+    with pytest.raises(LookupError, match="Redirects are not followed"):
+        asyncio.run(web_inspection.fetch_public_page("https://example.com/"))
+
+    assert calls == ["https://example.com/"]
