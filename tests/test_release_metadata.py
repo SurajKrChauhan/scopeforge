@@ -398,3 +398,43 @@ def test_consumer_verifier_rejects_checksum_manifest_path_traversal(tmp_path):
     )
     assert result.returncode != 0
     assert "Invalid checksum manifest entry" in result.stderr
+
+
+
+def test_release_and_ci_workflows_use_least_privilege_permissions():
+    release = (ROOT / ".github" / "workflows" / "release-validation.yml").read_text(encoding="utf-8")
+    tests = (ROOT / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
+    security = (ROOT / ".github" / "workflows" / "security.yml").read_text(encoding="utf-8")
+    assert "permissions:\n  contents: read\n\njobs:" in release
+    assert "    permissions:\n      contents: read\n      id-token: write\n      attestations: write\n      artifact-metadata: write" in release
+    assert "permissions:\n  contents: read" in tests
+    assert "permissions:\n  contents: read" in security
+    assert "security-events: write" in security
+    assert "id-token: write" not in tests + security
+    assert "contents: write" not in release + tests + security
+
+
+def test_consumer_verifier_rejects_symlinked_checksum_manifest(tmp_path):
+    if not shutil.which("bash") or not shutil.which("sha256sum"):
+        import pytest
+        pytest.skip("bash and sha256sum are required for this integration test")
+    target = tmp_path / "real-manifest"
+    target.write_text("0" * 64 + "  artifact.tar.gz\n", encoding="utf-8")
+    manifest = tmp_path / "SHA256SUMS"
+    manifest.symlink_to(target)
+    artifact = tmp_path / "artifact.tar.gz"
+    artifact.write_bytes(b"payload")
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    gh = fake_bin / "gh"
+    gh.write_text("#!/bin/sh\nexit 99\n", encoding="utf-8")
+    gh.chmod(0o755)
+    env = os.environ.copy()
+    env["PATH"] = f"{fake_bin}{os.pathsep}{env.get('PATH', '')}"
+    result = subprocess.run(
+        ["bash", str(ROOT / "scripts" / "verify-release-artifacts.sh"),
+         "--checksums", str(manifest), str(artifact)],
+        env=env, capture_output=True, text=True, check=False,
+    )
+    assert result.returncode != 0
+    assert "symlink" in result.stderr.lower()
