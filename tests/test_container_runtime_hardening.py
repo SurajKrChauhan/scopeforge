@@ -25,3 +25,20 @@ def test_docker_image_uses_non_root_user_and_healthcheck():
     assert re.search(r"(?m)^USER scopeforge\s*$", dockerfile)
     assert "HEALTHCHECK" in dockerfile
     assert "127.0.0.1:8000/health" in dockerfile
+
+def test_container_image_vulnerability_workflow_builds_scans_and_gates_findings():
+    workflow = (ROOT / ".github" / "workflows" / "container-image-scan.yml").read_text(encoding="utf-8")
+    assert "pull_request:" in workflow
+    assert "schedule:" in workflow
+    assert "workflow_dispatch:" in workflow
+    assert "docker build --tag scopeforge:ci" in workflow
+    assert "aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25" in workflow
+    assert "version: v0.69.3" in workflow
+    assert "format: sarif" in workflow
+    assert "severity: CRITICAL,HIGH" in workflow
+    assert "vuln-type: os,library" in workflow
+    assert "ignore-unfixed: true" in workflow
+    assert "github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063" in workflow
+    assert "trivy image" in workflow
+    assert "--exit-code 1" in workflow
+    assert "security-events: write" in workflow
