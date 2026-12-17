@@ -62,3 +62,19 @@ Password-reset and email-verification tokens are stored only as SHA-256 hashes. 
 ## HTTPS session-cookie configuration
 
 Session and CSRF cookies use the `Secure` attribute when the incoming request is HTTPS or `SCOPEFORGE_PUBLIC_URL` has an HTTPS scheme. For TLS-terminating reverse proxies where the application receives internal HTTP and the public URL is not configured, set `SCOPEFORGE_COOKIE_SECURE=1` to force the attribute. The same decision is used when clearing cookies so logout removes the matching cookie scope. Do not disable HTTPS at the public edge; configure trusted proxy handling rather than trusting arbitrary forwarded headers.
+
+
+## Prometheus metrics and alerting
+
+ScopeForge exposes a low-cardinality Prometheus endpoint at \`/metrics\` only when \`SCOPEFORGE_METRICS_TOKEN\` is configured. Generate a unique random token (at least 32 characters) and store it in the application deployment secret and in a Prometheus \`bearer_token_file\`. Do not put the token in a scrape URL, labels, dashboard, Git, or command history. The endpoint returns 404 when disabled or when the bearer token is incorrect. Also restrict access to \`/metrics\` to the private monitoring network at the reverse proxy/firewall.
+
+The repository includes example files:
+
+- \`deploy/prometheus/prometheus.yml\` — scrape configuration for one or more private ScopeForge targets.
+- \`deploy/prometheus/alerts.yml\` — starter alerts for scrape failures, sustained API 5xx rate, shared rate-limit backend failures, provider circuit-open state, elevated 429 rejections and API latency.
+
+Mount the alert file at the path configured by \`rule_files\`, mount the scrape token as a read-only secret at \`/etc/prometheus/secrets/scopeforge_metrics_token\`, and replace the example target with each instance's private address. Configure Alertmanager separately with your chosen notification receiver (email, pager, or chat); notification credentials belong in the monitoring platform's secret store, not this repository. Validate the Prometheus configuration and rules with \`promtool check config\` and \`promtool check rules\` before enabling alerts.
+
+The metrics include request counts by bounded HTTP method/status class, request-duration histograms, rate-limit rejections/backend errors, and provider/cache counters and health states. Provider metrics are per application process and reflect that instance's existing provider dashboard snapshot; Prometheus aggregates across scraped instances. No request paths, client IPs, lookup targets, request bodies, credentials, or raw provider errors are exported. Metrics are operational signals, not a replacement for access-controlled application logs or incident-response procedures.
+
+If metrics are not configured, the endpoint stays disabled and the application continues to work normally. Keep scrape traffic private and use a separate token from the operator API token.
