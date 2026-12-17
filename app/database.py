@@ -11,6 +11,8 @@ from pathlib import Path
 USERNAME_RE = re.compile(r"^[a-zA-Z0-9_.-]{3,32}$")
 EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 SESSION_DAYS = 7
+SESSION_MAX_ACTIVE_PER_USER = 20
+SESSION_RETAIN_DAYS = 30
 PASSWORD_RESET_MINUTES = 30
 EMAIL_VERIFICATION_HOURS = 24
 SCRYPT_N = 2**14
@@ -161,6 +163,26 @@ def create_session(user_id: int) -> dict:
     token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
     csrf_hash = hashlib.sha256(csrf_token.encode()).hexdigest()
     with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        # Keep the session table tidy without retaining stale bearer-token hashes forever.
+        retention_cutoff = (now - timedelta(days=SESSION_RETAIN_DAYS)).isoformat()
+        db.execute(
+            """DELETE FROM sessions
+               WHERE expires_at <= ? OR (revoked_at IS NOT NULL AND revoked_at <= ?)""",
+            (retention_cutoff, retention_cutoff),
+        )
+        # Bound active sessions per account; oldest sessions are revoked first.
+        active = db.execute(
+            """SELECT id FROM sessions
+               WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ?
+               ORDER BY created_at DESC, id DESC""",
+            (user_id, now.isoformat()),
+        ).fetchall()
+        for stale in active[SESSION_MAX_ACTIVE_PER_USER - 1:]:
+            db.execute(
+                "UPDATE sessions SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL",
+                (now.isoformat(), stale["id"]),
+            )
         db.execute(
             """INSERT INTO sessions(user_id,token_hash,created_at,expires_at,csrf_token_hash)
                VALUES(?,?,?,?,?)""",
