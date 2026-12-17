@@ -208,4 +208,5 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Upload Trivy SARIF findings to GitHub code scanning and fail CI for fixable HIGH/CRITICAL findings
 - [x] Retain per-run Trivy SARIF/JSON reports and a CycloneDX SBOM for the exact built image as uniquely named 30-day CI artifacts; validate report structure and record commit/run metadata
 - [x] Review the retained scan evidence and remove the fixed-vulnerable build-only pip installer from the runtime image (Debian HIGH findings had no fixed versions in the recorded snapshot; keep tracking and rescan).
-- [ ] Rebuild and rescan to verify pip is absent and assess updated Debian package findings.
+- [x] Rebuild and rescan: verify the pip installer is absent from the final image and confirm container smoke checks pass.
+- [ ] Reassess Debian HIGH findings when fixed package versions or a validated updated official base-image digest become available.
