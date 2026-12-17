@@ -43,3 +43,8 @@ The rate limiter and audit correlation are process-local. Use a trusted reverse 
 ## Authentication abuse protection
 
 Login, password-reset request and email-verification request throttles use process-local sliding windows keyed only by the direct socket peer address. Their in-memory client map is capped at 10,000 entries and expired buckets are periodically pruned; when the cap is reached, the least-recently-failed bucket is evicted. This bounds memory use but means the limiter is defense in depth, not a distributed control. In multi-worker or multi-replica deployments, enforce shared authentication throttling at a trusted edge or use a shared rate-limit service. Do not trust arbitrary forwarded client-IP headers.
+
+
+## Session lifecycle controls
+
+A newly issued account session transactionally prunes expired sessions and revoked sessions older than 30 days. It also enforces a maximum of 20 active sessions per account by revoking the oldest active sessions before inserting the new one. Session tokens are stored only as SHA-256 hashes. Users can inspect active-session metadata and revoke individual sessions or all other sessions from the account controls. A new login may therefore sign out the oldest device when the account already has the active-session limit.
