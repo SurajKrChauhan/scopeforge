@@ -45,7 +45,7 @@ def test_tagged_release_workflow_validates_version_notes_security_and_readiness(
     assert 'vMAJOR.MINOR.PATCH' in workflow
     assert 'from app.version import __version__' in workflow
     assert 'CHANGELOG.md must contain' in workflow
-    assert 'pip-audit --requirement requirements.txt' in workflow
+    assert 'pip-audit --requirement requirements.lock' in workflow
     assert 'pytest -q' in workflow
     assert '/health/ready' in workflow
     assert 'docker image inspect' in workflow
@@ -93,7 +93,7 @@ def test_tagged_release_workflow_packages_artifacts_and_verifies_checksums():
     workflow = (ROOT / ".github" / "workflows" / "release-validation.yml").read_text(encoding="utf-8")
     assert "bash scripts/package-release-source.sh" in workflow
     assert "docker save" in workflow
-    assert "cyclonedx-py requirements requirements.txt" in workflow
+    assert "cyclonedx-py requirements requirements.lock" in workflow
     assert "scopeforge-container-sbom.cyclonedx.json" in workflow
     assert "SHA256SUMS" in workflow
     assert "sha256sum --check SHA256SUMS" in workflow
