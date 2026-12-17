@@ -38,3 +38,8 @@ The rate limiter and audit correlation are process-local. Use a trusted reverse 
 - Alert on sustained HTTP 5xx and 429 rates without recording request payloads.
 - Keep SQLite backups encrypted and test restoration periodically.
 - Rotate and restrict access to application logs.
+
+
+## Authentication abuse protection
+
+Login, password-reset request and email-verification request throttles use process-local sliding windows keyed only by the direct socket peer address. Their in-memory client map is capped at 10,000 entries and expired buckets are periodically pruned; when the cap is reached, the least-recently-failed bucket is evicted. This bounds memory use but means the limiter is defense in depth, not a distributed control. In multi-worker or multi-replica deployments, enforce shared authentication throttling at a trusted edge or use a shared rate-limit service. Do not trust arbitrary forwarded client-IP headers.
