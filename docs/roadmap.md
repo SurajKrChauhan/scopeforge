@@ -95,3 +95,9 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Configure weekly Dependabot updates for GitHub Actions
 - [x] Group minor and patch updates to reduce pull-request noise
 - [x] Label dependency pull requests for easier review
+
+## Release readiness
+- [x] Centralize the application version and verify it through the health endpoint
+- [x] Add OCI version, license and source metadata to Docker images
+- [x] Document the release checklist and security vulnerability reporting process
+- [x] Add a contributor pull-request checklist
