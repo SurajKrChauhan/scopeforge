@@ -124,3 +124,38 @@ def test_rejects_placeholder_smtp_password_and_invalid_port():
     })
     assert any("SCOPEFORGE_SMTP_PASSWORD" in error for error in errors)
     assert any("SCOPEFORGE_SMTP_PORT" in error for error in errors)
+
+def test_shared_rate_limit_requires_valid_redis_url_and_hash_secret():
+    errors, _ = validate_configuration({
+        "SCOPEFORGE_RATE_LIMIT_REDIS_URL": "redis://cache.internal:6379/0",
+    })
+    assert any("SCOPEFORGE_RATE_LIMIT_HASH_SECRET" in error for error in errors)
+
+
+def test_shared_rate_limit_accepts_tls_redis_and_strong_hash_secret():
+    errors, warnings = validate_configuration({
+        "SCOPEFORGE_ENV": "production",
+        "SCOPEFORGE_PUBLIC_URL": "https://scopeforge-security.net",
+        "SCOPEFORGE_RATE_LIMIT_REDIS_URL": "rediss://cache.internal:6379/0",
+        "SCOPEFORGE_RATE_LIMIT_HASH_SECRET": "aB3dE5fG7hJ9kL2mN4pQ6rS8tU0vW1xY",
+        "FORWARDED_ALLOW_IPS": "172.20.0.2",
+    })
+    assert errors == []
+    assert any("SMTP" in warning for warning in warnings)
+
+
+def test_production_rejects_non_tls_shared_redis():
+    errors, _ = validate_configuration({
+        "SCOPEFORGE_ENV": "production",
+        "SCOPEFORGE_PUBLIC_URL": "https://scopeforge-security.net",
+        "SCOPEFORGE_RATE_LIMIT_REDIS_URL": "redis://cache.internal:6379/0",
+        "SCOPEFORGE_RATE_LIMIT_HASH_SECRET": "aB3dE5fG7hJ9kL2mN4pQ6rS8tU0vW1xY",
+    })
+    assert any("rediss://" in error for error in errors)
+
+
+def test_hash_secret_is_rejected_without_shared_redis_url():
+    errors, _ = validate_configuration({
+        "SCOPEFORGE_RATE_LIMIT_HASH_SECRET": "aB3dE5fG7hJ9kL2mN4pQ6rS8tU0vW1xY",
+    })
+    assert any("requires SCOPEFORGE_RATE_LIMIT_REDIS_URL" in error for error in errors)
