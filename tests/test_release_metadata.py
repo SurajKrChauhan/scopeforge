@@ -39,3 +39,15 @@ def test_tagged_release_workflow_validates_version_notes_security_and_readiness(
     assert 'pytest -q' in workflow
     assert '/health/ready' in workflow
     assert 'docker image inspect' in workflow
+
+
+def test_tagged_release_workflow_packages_artifacts_and_verifies_checksums():
+    workflow = (ROOT / ".github" / "workflows" / "release-validation.yml").read_text(encoding="utf-8")
+    assert "git archive --format=tar.gz" in workflow
+    assert "docker save" in workflow
+    assert "cyclonedx-py requirements requirements.txt" in workflow
+    assert "SHA256SUMS" in workflow
+    assert "sha256sum --check SHA256SUMS" in workflow
+    assert "actions/upload-artifact@v7" in workflow
+    assert "retention-days: 30" in workflow
+    assert "if-no-files-found: error" in workflow
