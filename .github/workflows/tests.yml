@@ -24,10 +24,13 @@ jobs:
       - run: pytest -q
       - name: Validate Docker Compose configuration
         run: docker compose config --quiet
+      - name: Resolve application version
+        id: version
+        run: echo "value=$(python -c \"from app.version import __version__; print(__version__)\")" >> "$GITHUB_OUTPUT"
       - name: Build Docker image
-        run: docker build --tag scopeforge:ci .
+        run: docker build --build-arg "SCOPEFORGE_VERSION=${{ steps.version.outputs.value }}" --tag scopeforge:ci .
       - name: Verify Docker image version metadata
-        run: docker image inspect scopeforge:ci --format '{{ index .Config.Labels "org.opencontainers.image.version" }}' | grep -Fx "0.9.0"
+        run: docker image inspect scopeforge:ci --format '{{ index .Config.Labels "org.opencontainers.image.version" }}' | grep -Fx "${{ steps.version.outputs.value }}"
       - name: Run container health smoke test
         shell: bash
         run: |
