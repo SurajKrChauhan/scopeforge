@@ -85,3 +85,20 @@ def test_provider_status_endpoint_returns_safe_dashboard_snapshot(monkeypatch):
     assert response.status_code == 200
     assert response.json() == expected
     assert "api_key" not in response.text
+
+
+def test_openapi_describes_authentication_rate_limits_and_api_groups():
+    response = client.get("/openapi.json")
+    assert response.status_code == 200
+    schema = response.json()
+    assert schema["info"]["title"] == "ScopeForge API"
+    assert schema["info"]["license"]["name"] == "Apache-2.0"
+    tag_names = {tag["name"] for tag in schema["tags"]}
+    assert {"Account", "Account Privacy", "IP Intelligence", "Security Reports"} <= tag_names
+    assert "CSRF" in schema["info"]["description"]
+    assert "/api/v1/report/domain/{domain}" in schema["paths"]
+
+
+def test_api_responses_include_request_id_header():
+    response = client.get("/api/v1/ip/8.8.8.8")
+    assert response.headers.get("x-request-id")
