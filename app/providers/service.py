@@ -25,6 +25,7 @@ class _ProviderHealth:
     failures: int = 0
     last_success_at: float | None = None
     last_failure_at: float | None = None
+    requests: int = 0
     circuit_open_until: float = 0.0
 
 
@@ -55,18 +56,22 @@ class ProviderService:
         self._cache_max_entries = cache_max_entries
         self._failure_threshold = failures_before_open
         self._cooldown = circuit_cooldown_seconds
+        self._metrics = {"lookups": 0, "cache_hits": 0, "cache_misses": 0, "failovers": 0}
 
     def _cached(self, key: str) -> dict[str, Any] | None:
         now = time.monotonic()
         with self._lock:
             entry = self._cache.get(key)
             if entry is None:
+                self._metrics["cache_misses"] += 1
                 return None
             expires_at, value = entry
             if expires_at <= now:
                 del self._cache[key]
+                self._metrics["cache_misses"] += 1
                 return None
             self._cache.move_to_end(key)
+            self._metrics["cache_hits"] += 1
             return copy.deepcopy(value)
 
     def _store(self, key: str, value: dict[str, Any]) -> None:
@@ -96,6 +101,8 @@ class ProviderService:
                 health.circuit_open_until = time.monotonic() + self._cooldown
 
     async def lookup(self, key: str) -> dict[str, Any]:
+        with self._lock:
+            self._metrics["lookups"] += 1
         cached = self._cached(key)
         if cached is not None:
             return cached
@@ -110,6 +117,7 @@ class ProviderService:
                 health = self._health[provider.provider_id]
                 if health.circuit_open_until > now:
                     continue
+                health.requests += 1
                 if health.circuit_open_until:
                     health.circuit_open_until = 0.0
                     health.consecutive_failures = 0
@@ -119,6 +127,9 @@ class ProviderService:
                 if not isinstance(result, dict) or not result:
                     raise ProviderError("Provider returned an empty or invalid result.")
                 self._record_success(provider.provider_id)
+                if attempted > 1:
+                    with self._lock:
+                        self._metrics["failovers"] += 1
                 self._store(key, result)
                 return copy.deepcopy(result)
             except Exception as exc:
@@ -147,7 +158,19 @@ class ProviderService:
                     "health": "disabled" if not provider.enabled else ("circuit_open" if is_open else ("degraded" if state.consecutive_failures else "available")),
                     "successes": state.successes,
                     "failures": state.failures,
+                    "requests": state.requests,
                     "last_success_age_seconds": None if state.last_success_at is None else max(0, int(now_wall - state.last_success_at)),
                     "last_failure_age_seconds": None if state.last_failure_at is None else max(0, int(now_wall - state.last_failure_at)),
                 })
         return rows
+
+    def dashboard_status(self) -> dict[str, Any]:
+        """Return operational metrics without targets, credentials or provider errors."""
+        with self._lock:
+            metrics = dict(self._metrics)
+            cache_entries = len(self._cache)
+        return {
+            **metrics,
+            "cache": {"entries": cache_entries, "capacity": self._cache_max_entries, "ttl_seconds": self._cache_ttl},
+            "providers": self.health_status(),
+        }
