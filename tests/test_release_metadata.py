@@ -61,7 +61,7 @@ def test_tagged_release_workflow_generates_and_validates_full_container_sbom():
 
 def test_tagged_release_workflow_packages_artifacts_and_verifies_checksums():
     workflow = (ROOT / ".github" / "workflows" / "release-validation.yml").read_text(encoding="utf-8")
-    assert "git archive --format=tar.gz" in workflow
+    assert "bash scripts/package-release-source.sh" in workflow
     assert "docker save" in workflow
     assert "cyclonedx-py requirements requirements.txt" in workflow
     assert "scopeforge-container-sbom.cyclonedx.json" in workflow
