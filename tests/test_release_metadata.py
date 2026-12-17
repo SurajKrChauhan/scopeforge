@@ -1,5 +1,8 @@
 """Release metadata must remain consistent across application and container artifacts."""
+import os
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 from app.version import __version__
@@ -80,3 +83,71 @@ def test_consumer_verification_script_fails_closed_on_missing_tools_and_inputs()
     assert 'command -v sha256sum' in script
     assert 'Artifact not found' in script
     assert 'Checksum manifest not found' in script
+
+
+def test_consumer_verification_script_accepts_valid_hashes_and_calls_expected_signer(tmp_path):
+    if not shutil.which("bash") or not shutil.which("sha256sum"):
+        import pytest
+        pytest.skip("bash and sha256sum are required for this integration test")
+
+    artifact = tmp_path / "release.tar.gz"
+    artifact.write_bytes(b"verified release payload")
+    manifest = tmp_path / "SHA256SUMS"
+    subprocess.run(
+        ["sha256sum", artifact.name],
+        cwd=tmp_path,
+        check=True,
+        text=True,
+        stdout=manifest.open("w", encoding="utf-8"),
+    )
+
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    gh = fake_bin / "gh"
+    record = tmp_path / "gh-args.txt"
+    gh.write_text(
+        "#!/usr/bin/env bash\\nprintf '%s\\\\n' \"$*\" >> \"$GH_ARGS_FILE\"\\n",
+        encoding="utf-8",
+    )
+    gh.chmod(0o755)
+    env = os.environ.copy()
+    env["PATH"] = f"{fake_bin}{os.pathsep}{env.get('PATH', '')}"
+    env["GH_ARGS_FILE"] = str(record)
+
+    result = subprocess.run(
+        ["bash", str(ROOT / "scripts" / "verify-release-artifacts.sh"),
+         "--checksums", str(manifest), str(artifact)],
+        env=env, capture_output=True, text=True, check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "gh attestation verify" in record.read_text(encoding="utf-8")
+    assert "--signer-workflow SurajKrChauhan/scopeforge/.github/workflows/release-validation.yml" in record.read_text(encoding="utf-8")
+
+
+def test_consumer_verification_script_rejects_tampered_artifact_before_attestation(tmp_path):
+    if not shutil.which("bash") or not shutil.which("sha256sum"):
+        import pytest
+        pytest.skip("bash and sha256sum are required for this integration test")
+
+    artifact = tmp_path / "release.tar.gz"
+    artifact.write_bytes(b"original")
+    manifest = tmp_path / "SHA256SUMS"
+    with manifest.open("w", encoding="utf-8") as output:
+        subprocess.run(["sha256sum", artifact.name], cwd=tmp_path, check=True, text=True, stdout=output)
+    artifact.write_bytes(b"tampered")
+
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    gh = fake_bin / "gh"
+    gh.write_text("#!/usr/bin/env bash\\nexit 99\\n", encoding="utf-8")
+    gh.chmod(0o755)
+    env = os.environ.copy()
+    env["PATH"] = f"{fake_bin}{os.pathsep}{env.get('PATH', '')}"
+
+    result = subprocess.run(
+        ["bash", str(ROOT / "scripts" / "verify-release-artifacts.sh"),
+         "--checksums", str(manifest), str(artifact)],
+        env=env, capture_output=True, text=True, check=False,
+    )
+    assert result.returncode != 0
+    assert "SHA-256 verification failed" in result.stderr
