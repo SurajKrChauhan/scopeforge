@@ -53,6 +53,14 @@ def validate_configuration(source=None):
     if deployment_env not in {"development", "test", "production"}:
         errors.append("SCOPEFORGE_ENV must be development, test, or production.")
 
+    metrics_token = _env(env, "SCOPEFORGE_METRICS_TOKEN")
+    if metrics_token and (
+        len(metrics_token) < 32
+        or metrics_token.lower() in _PLACEHOLDER_SECRETS
+        or len(set(metrics_token)) < 4
+    ):
+        errors.append("SCOPEFORGE_METRICS_TOKEN must be a non-placeholder secret of at least 32 characters.")
+
     api_token = _env(env, "SCOPEFORGE_API_TOKEN")
     if api_token and (
         len(api_token) < 32
