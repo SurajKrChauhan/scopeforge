@@ -34,7 +34,7 @@ ScopeForge is still a security-hardened development project, not a production-ce
 
 ## Operational controls still required
 
-- Put shared rate limiting at the trusted edge. Application rate limits and login/recovery throttles are process-local and do not coordinate across workers or replicas.
+- For multiple workers or replicas, configure shared API rate limiting with `SCOPEFORGE_RATE_LIMIT_REDIS_URL` and a unique `SCOPEFORGE_RATE_LIMIT_HASH_SECRET` (at least 32 random characters). Production requires a TLS-protected `rediss://` endpoint. The Redis-backed API limiter is atomic across workers; login/recovery throttles remain process-local and still require trusted-edge shared throttling. If Redis is unavailable, API requests fail closed with HTTP 503 rather than silently reverting to per-process limits.
 - Restrict outbound network access and continue SSRF/DNS-rebinding hardening before allowing untrusted users to submit URLs.
 - Pin and audit dependencies, scan container images, monitor security advisories, and rotate secrets on a documented schedule.
 - Add centralized alerting, log retention rules, incident response, privacy disclosures, and data-retention policies.
