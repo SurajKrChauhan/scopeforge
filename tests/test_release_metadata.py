@@ -151,3 +151,39 @@ def test_consumer_verification_script_rejects_tampered_artifact_before_attestati
     )
     assert result.returncode != 0
     assert "SHA-256 verification failed" in result.stderr
+
+
+
+def test_consumer_verification_script_rejects_artifact_not_listed_in_manifest(tmp_path):
+    if not shutil.which("bash") or not shutil.which("sha256sum"):
+        import pytest
+        pytest.skip("bash and sha256sum are required for this integration test")
+
+    listed = tmp_path / "listed.tar.gz"
+    listed.write_bytes(b"listed artifact")
+    unlisted = tmp_path / "unlisted.tar.gz"
+    unlisted.write_bytes(b"not in manifest")
+    manifest = tmp_path / "SHA256SUMS"
+    with manifest.open("w", encoding="utf-8") as output:
+        subprocess.run(["sha256sum", listed.name], cwd=tmp_path, check=True, text=True, stdout=output)
+
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    marker = tmp_path / "gh-was-called"
+    gh = fake_bin / "gh"
+    gh.write_text(
+        f"#!/bin/sh\ntouch \"{marker}\"\n",
+        encoding="utf-8",
+    )
+    gh.chmod(0o755)
+    env = os.environ.copy()
+    env["PATH"] = f"{fake_bin}{os.pathsep}{env.get('PATH', '')}"
+
+    result = subprocess.run(
+        ["bash", str(ROOT / "scripts" / "verify-release-artifacts.sh"),
+         "--checksums", str(manifest), str(unlisted)],
+        env=env, capture_output=True, text=True, check=False,
+    )
+    assert result.returncode != 0
+    assert "not listed in the checksum manifest" in result.stderr
+    assert not marker.exists()
