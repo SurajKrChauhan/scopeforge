@@ -386,3 +386,75 @@ def test_cookie_logout_revokes_session_and_clears_cookies(tmp_path, monkeypatch)
     })
     assert logout.status_code == 200
     assert client.get("/api/v1/auth/me").status_code == 401
+
+
+
+def test_account_export_contains_only_safe_profile_and_activity_data(tmp_path, monkeypatch):
+    monkeypatch.setenv("SCOPEFORGE_DATABASE_PATH", str(tmp_path / "account-export.sqlite3"))
+    client = TestClient(app)
+    password = "a-very-long-test-password-123"
+    client.post("/api/v1/auth/register", json={
+        "username": "export_user", "email": "export@example.com", "password": password,
+    })
+    token = client.post("/api/v1/auth/login", json={
+        "identity": "export_user", "password": password,
+    }).json()["access_token"]
+    user = database.get_user_for_token(token)
+    database.add_activity(user["id"], "DNS Records", "success")
+    exported = client.get("/api/v1/auth/export", headers={"Authorization": f"Bearer {token}"})
+    assert exported.status_code == 200
+    payload = exported.json()
+    assert payload["account"]["username"] == "export_user"
+    assert payload["account"]["email"] == "export@example.com"
+    assert payload["activity_history"][0]["tool"] == "DNS Records"
+    serialized = str(payload).lower()
+    for secret in ("password_hash", "token_hash", "access_token", "csrf_token", "export@example.com".replace("@", "")):
+        assert secret not in serialized
+    assert client.get("/api/v1/auth/export").status_code == 401
+
+
+def test_account_deletion_requires_password_and_removes_cascaded_data(tmp_path, monkeypatch):
+    monkeypatch.setenv("SCOPEFORGE_DATABASE_PATH", str(tmp_path / "account-delete.sqlite3"))
+    client = TestClient(app)
+    password = "a-very-long-test-password-123"
+    client.post("/api/v1/auth/register", json={
+        "username": "delete_user", "email": "delete@example.com", "password": password,
+    })
+    token = client.post("/api/v1/auth/login", json={
+        "identity": "delete_user", "password": password,
+    }).json()["access_token"]
+    user = database.get_user_for_token(token)
+    database.add_activity(user["id"], "DNS Records", "success")
+    headers = {"Authorization": f"Bearer {token}"}
+
+    wrong = client.request("DELETE", "/api/v1/auth/account", headers=headers,
+                           json={"current_password": "incorrect-password"})
+    assert wrong.status_code == 401
+    assert client.get("/api/v1/auth/me", headers=headers).status_code == 200
+
+    deleted = client.request("DELETE", "/api/v1/auth/account", headers=headers,
+                             json={"current_password": password})
+    assert deleted.status_code == 200
+    assert deleted.json()["status"] == "account_deleted"
+    assert client.get("/api/v1/auth/me", headers=headers).status_code == 401
+    assert database.export_account_data(user["id"]) is None
+    with database.connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM activity_history WHERE user_id=?", (user["id"],)).fetchone()[0] == 0
+        assert db.execute("SELECT COUNT(*) FROM sessions WHERE user_id=?", (user["id"],)).fetchone()[0] == 0
+
+
+def test_cookie_account_deletion_requires_csrf_token(tmp_path, monkeypatch):
+    monkeypatch.setenv("SCOPEFORGE_DATABASE_PATH", str(tmp_path / "cookie-account-delete.sqlite3"))
+    client = TestClient(app, base_url="http://testserver")
+    password = "a-very-long-test-password-123"
+    client.post("/api/v1/auth/register", json={
+        "username": "cookie_delete", "email": "cookie-delete@example.com", "password": password,
+    })
+    client.post("/api/v1/auth/login", json={"identity": "cookie_delete", "password": password})
+    blocked = client.request("DELETE", "/api/v1/auth/account", json={"current_password": password},
+                             headers={"Origin":"http://testserver"})
+    assert blocked.status_code == 403
+    accepted = client.request("DELETE", "/api/v1/auth/account", json={"current_password": password},
+                              headers={"Origin":"http://testserver", "X-CSRF-Token":client.cookies.get("scopeforge_csrf")})
+    assert accepted.status_code == 200
+    assert client.get("/api/v1/auth/me").status_code == 401
