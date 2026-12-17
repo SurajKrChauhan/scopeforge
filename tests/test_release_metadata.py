@@ -62,3 +62,21 @@ def test_tagged_release_workflow_generates_and_verifies_signed_provenance():
     assert "subject-path: dist/*" in workflow
     assert "gh attestation verify" in workflow
     assert "--signer-workflow" in workflow
+
+
+def test_consumer_verification_script_checks_hashes_and_expected_signer():
+    script = (ROOT / "scripts" / "verify-release-artifacts.sh").read_text(encoding="utf-8")
+    assert "sha256sum --check --status" in script
+    assert "gh attestation verify" in script
+    assert "--signer-workflow" in script
+    assert "SurajKrChauhan/scopeforge" in script
+    assert "SHA256 verification failed" in script
+    assert "All supplied artifacts passed" in script
+
+
+def test_consumer_verification_script_fails_closed_on_missing_tools_and_inputs():
+    script = (ROOT / "scripts" / "verify-release-artifacts.sh").read_text(encoding="utf-8")
+    assert 'command -v gh' in script
+    assert 'command -v sha256sum' in script
+    assert 'Artifact not found' in script
+    assert 'Checksum manifest not found' in script
