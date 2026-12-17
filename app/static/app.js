@@ -280,6 +280,7 @@ accountForm.addEventListener("submit", async event => {
   });
   setAccountToken(data.access_token);
   accountNote.textContent = "Signed in as " + data.user.username + ". You can now use the tools.";
+  window.dispatchEvent(new Event("scopeforge:account-ready"));
   accountLogout.hidden = false;
    passwordChangePanel.hidden = false;
   sessionsPanel.hidden = false;
@@ -340,6 +341,7 @@ accountLogout.addEventListener("click", async () => {
   passwordChangePanel.hidden = true;
   accountLogout.hidden = true;
   accountNote.textContent = "Signed out successfully.";
+  window.dispatchEvent(new Event("scopeforge:account-signed-out"));
  } catch (error) {
   accountNote.textContent = error.message;
  } finally { accountLogout.disabled = false; }
@@ -352,6 +354,7 @@ async function restoreAccountSession() {
   const data = await response.json();
   if (!response.ok) throw new Error(data.detail || "Session expired.");
   accountNote.textContent = "Signed in as " + data.user.username + ".";
+  window.dispatchEvent(new Event("scopeforge:account-ready"));
   accountLogout.hidden = false;
   passwordChangePanel.hidden = false;
   sessionsPanel.hidden = false;
