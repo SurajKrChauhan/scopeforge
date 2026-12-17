@@ -217,6 +217,12 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Pin the official multi-platform Python 3.11 slim base image to its verified manifest-list SHA-256 digest.
 - [x] Lock direct and transitive Python application/test dependencies with SHA-256 hashes; enforce the lock in Docker, Tests, Security and tagged Release workflows (container image byte-for-byte reproducibility remains unclaimed).
 
+
+## Dependency lock freshness monitoring
+- [x] Add a weekly and change-triggered dependency lock freshness check using pinned pip and pip-tools versions
+- [x] Fail closed when requirements.lock is stale or cannot be installed with SHA-256 hash enforcement
+- [x] Document the review-and-regenerate process; do not silently rewrite or auto-merge dependency changes
+
 ## Python dependency hash-lock preparation
 - [x] Add a Python 3.11 lock-generation workflow using a pinned pip-tools resolver and SHA-256 package hashes.
 - [x] Verify the generated candidate installs with pip hash enforcement and upload it for review.
