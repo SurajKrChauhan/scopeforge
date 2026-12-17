@@ -51,3 +51,8 @@ SCOPEFORGE_PROVIDER_IPAPI_ENABLED=false
 ```
 
 Set `SCOPEFORGE_PROVIDER_IPAPI_ENABLED=true` to opt in to the fallback. Keep credentials in deployment secret storage, never in Git or browser code. Restart the application after changing environment variables.
+
+
+## Provider operations dashboard
+
+Signed-in users can open the **Public data providers** panel on the main dashboard. It reads authenticated `GET /api/v1/providers/status` and displays provider health, request/success/failure counters, failovers and cache usage. The panel is read-only: enablement remains a server-side environment setting and cannot be changed from a browser session. Refresh is manual; no background polling is performed. Counters and cache state are process-local and reset when the process restarts. The endpoint excludes credentials, lookup targets and raw provider errors.
