@@ -3,6 +3,7 @@ import os
 import re
 import shutil
 import subprocess
+import tarfile
 from pathlib import Path
 
 from app.version import __version__
@@ -290,3 +291,110 @@ def test_all_github_workflow_actions_are_pinned_to_full_commit_shas():
     assert references, "Expected GitHub Actions references in workflow files"
     unpinned = [f"{filename}: {action}@{ref}" for filename, action, ref in references if not re.fullmatch(r"[0-9a-f]{40}", ref)]
     assert not unpinned, "Every external GitHub Action must use a full 40-character commit SHA: " + ", ".join(unpinned)
+
+
+
+def test_release_workflow_uses_structural_source_archive_validator():
+    workflow = (ROOT / ".github" / "workflows" / "release-validation.yml").read_text(encoding="utf-8")
+    validator = (ROOT / "scripts" / "validate-release-source.py").read_text(encoding="utf-8")
+    assert 'python scripts/validate-release-source.py "dist/scopeforge-${version}-source.tar.gz"' in workflow
+    assert "PRIVATE KEY" in validator
+    assert "member.isfile() or member.isdir()" in validator
+    assert "FORBIDDEN_SUFFIXES" in validator
+
+
+def _write_tar(path, entries):
+    with tarfile.open(path, "w:gz") as archive:
+        for name, payload, kind in entries:
+            info = tarfile.TarInfo(name)
+            if kind == "symlink":
+                info.type = tarfile.SYMTYPE
+                info.linkname = payload
+                archive.addfile(info)
+            else:
+                data = payload if isinstance(payload, bytes) else payload.encode()
+                info.size = len(data)
+                archive.addfile(info, __import__("io").BytesIO(data))
+
+
+def test_release_source_validator_accepts_normal_source_archive(tmp_path):
+    archive = tmp_path / "source.tar.gz"
+    _write_tar(archive, [("scopeforge/", "", "dir"), ("scopeforge/app.py", "print('ok')", "file")])
+    result = subprocess.run(
+        ["python", str(ROOT / "scripts" / "validate-release-source.py"), str(archive)],
+        capture_output=True, text=True, check=False,
+    )
+    assert result.returncode == 0, result.stderr
+
+
+def test_release_source_validator_rejects_symlink_and_private_key_content(tmp_path):
+    for entries in (
+        [("scopeforge/link", "../outside", "symlink")],
+        [("scopeforge/config.txt", "-----BEGIN PRIVATE KEY-----\\nsecret\\n-----END PRIVATE KEY-----", "file")],
+        [("scopeforge/.env.production", "SECRET=value", "file")],
+        [("../escape.txt", "unsafe", "file")],
+    ):
+        archive = tmp_path / "unsafe.tar.gz"
+        _write_tar(archive, entries)
+        result = subprocess.run(
+            ["python", str(ROOT / "scripts" / "validate-release-source.py"), str(archive)],
+            capture_output=True, text=True, check=False,
+        )
+        assert result.returncode != 0
+        assert "Release source archive validation failed" in result.stderr
+
+
+def test_consumer_verifier_rejects_symlinked_artifact_and_manifest_paths(tmp_path):
+    if not shutil.which("bash") or not shutil.which("sha256sum"):
+        import pytest
+        pytest.skip("bash and sha256sum are required for this integration test")
+
+    real_file = tmp_path / "real.tar.gz"
+    real_file.write_bytes(b"real payload")
+    artifact = tmp_path / "release.tar.gz"
+    artifact.symlink_to(real_file)
+    manifest = tmp_path / "SHA256SUMS"
+    manifest.write_text("0" * 64 + "  release.tar.gz\\n", encoding="utf-8")
+
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    marker = tmp_path / "gh-called"
+    gh = fake_bin / "gh"
+    gh.write_text(f"#!/bin/sh\\ntouch \\"{marker}\\"\\n", encoding="utf-8")
+    gh.chmod(0o755)
+    env = os.environ.copy()
+    env["PATH"] = f"{fake_bin}{os.pathsep}{env.get('PATH', '')}"
+
+    result = subprocess.run(
+        ["bash", str(ROOT / "scripts" / "verify-release-artifacts.sh"),
+         "--checksums", str(manifest), str(artifact)],
+        env=env, capture_output=True, text=True, check=False,
+    )
+    assert result.returncode != 0
+    assert "symlink" in result.stderr.lower()
+    assert not marker.exists()
+
+
+def test_consumer_verifier_rejects_checksum_manifest_path_traversal(tmp_path):
+    if not shutil.which("bash") or not shutil.which("sha256sum"):
+        import pytest
+        pytest.skip("bash and sha256sum are required for this integration test")
+
+    artifact = tmp_path / "release.tar.gz"
+    artifact.write_bytes(b"payload")
+    manifest = tmp_path / "SHA256SUMS"
+    manifest.write_text("0" * 64 + "  ../outside\\n", encoding="utf-8")
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    gh = fake_bin / "gh"
+    gh.write_text("#!/bin/sh\\nexit 99\\n", encoding="utf-8")
+    gh.chmod(0o755)
+    env = os.environ.copy()
+    env["PATH"] = f"{fake_bin}{os.pathsep}{env.get('PATH', '')}"
+    result = subprocess.run(
+        ["bash", str(ROOT / "scripts" / "verify-release-artifacts.sh"),
+         "--checksums", str(manifest), str(artifact)],
+        env=env, capture_output=True, text=True, check=False,
+    )
+    assert result.returncode != 0
+    assert "Invalid checksum manifest entry" in result.stderr
