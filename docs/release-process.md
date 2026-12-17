@@ -44,7 +44,7 @@ Do not publish a release from a commit with failing or pending required checks. 
 
 ## Dependency lock freshness monitoring
 
-The dependency lock freshness workflow runs weekly and whenever dependency inputs or its own definition change. It uses the same pinned Python 3.11, pip and pip-tools versions as lock generation, then resolves to a temporary lock file with SHA-256 hash generation and compares it byte-for-byte with the committed lock. A stale or inconsistent lock fails visibly instead of silently changing the committed lock. The workflow also verifies that the committed lock can still be installed with `--require-hashes`. Review dependency updates and regenerate/commit `requirements.lock` through the lock-generation process; this check does not auto-merge or silently rewrite dependency versions.
+The dependency lock freshness workflow runs weekly and whenever dependency inputs or its own definition change. It uses the same pinned Python 3.11, pip and pip-tools versions as lock generation, then resolves to a temporary lock file with SHA-256 hash generation, normalizes only the generated output-path comment, and compares the dependency pins and hashes byte-for-byte with the committed lock. A stale or inconsistent lock fails visibly instead of silently changing the committed lock. The workflow also verifies that the committed lock can still be installed with `--require-hashes`. Review dependency updates and regenerate/commit `requirements.lock` through the lock-generation process; this check does not auto-merge or silently rewrite dependency versions.
 
 ## Docker image metadata
 
