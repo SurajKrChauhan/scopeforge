@@ -1,6 +1,7 @@
 from fastapi.testclient import TestClient
 
 from app import main
+from app.version import __version__
 
 
 client = TestClient(main.app, client=("192.0.2.200", 1234))
@@ -12,7 +13,8 @@ def test_health_endpoint_reports_current_version():
     payload = response.json()
     assert payload["status"] == "ok"
     assert payload["project"] == "ScopeForge"
-    assert payload["version"] == "0.9.0"
+    assert payload["version"] == __version__
+    assert main.app.version == __version__
     assert [item["id"] for item in payload["providers"]] == ["ipwhois", "ipapi"]
     assert all("api_key" not in item for item in payload["providers"])
 
