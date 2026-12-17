@@ -76,7 +76,7 @@ jobs:
         shell: bash
         run: |
           version="${GITHUB_REF_NAME#v}"
-          docker build --build-arg "SCOPEFORGE_VERSION=$version" --tag "scopeforge:$version" .
+          docker build --build-arg "SCOPEFORGE_VERSION=$version" --tag "scopeforge:$version" --tag "scopeforge:${GITHUB_REF_NAME}" .
 
       - name: Verify image metadata
         shell: bash
@@ -124,8 +124,30 @@ jobs:
             echo "Release source archive contains a forbidden secret or local-state path." >&2
             exit 1
           fi
+      
+      - name: Generate full container image SBOM
+        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c
+        with:
+          image: scopeforge:${{ github.ref_name }}
+          format: cyclonedx-json
+          output-file: dist/scopeforge-container-sbom.cyclonedx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      - name: Validate SBOM and generate complete checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          sbom = json.loads(Path("dist/scopeforge-container-sbom.cyclonedx.json").read_text(encoding="utf-8"))
+          if sbom.get("bomFormat") != "CycloneDX" or not isinstance(sbom.get("components"), list) or not sbom["components"]:
+              raise SystemExit("Container SBOM is missing CycloneDX package components.")
+          print(f"Validated container SBOM with {len(sbom['components'])} components.")
+          PY
           cd dist
-          sha256sum "scopeforge-${version}-source.tar.gz" "scopeforge-${version}-image.tar.gz" "scopeforge-${version}-python-sbom.json" > SHA256SUMS
+          sha256sum scopeforge-*-source.tar.gz scopeforge-*-image.tar.gz scopeforge-*-python-sbom.json scopeforge-container-sbom.cyclonedx.json > SHA256SUMS
           sha256sum --check SHA256SUMS
 
       - name: Generate signed SLSA build provenance
@@ -139,7 +161,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for artifact in dist/scopeforge-*-source.tar.gz dist/scopeforge-*-image.tar.gz dist/scopeforge-*-python-sbom.json dist/SHA256SUMS; do
+          for artifact in dist/scopeforge-*-source.tar.gz dist/scopeforge-*-image.tar.gz dist/scopeforge-*-python-sbom.json dist/scopeforge-container-sbom.cyclonedx.json dist/SHA256SUMS; do
             gh attestation verify "$artifact" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release-validation.yml"
           done
 
