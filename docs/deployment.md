@@ -34,6 +34,8 @@ Put the generated value in `SCOPEFORGE_API_TOKEN` in `.env`. Keep the file priva
 
 For a remote HTTPS deployment, set `SCOPEFORGE_PUBLIC_URL=https://your-domain.example`, set `FORWARDED_ALLOW_IPS` to the exact reverse-proxy address or narrow trusted CIDR, and configure SMTP variables when verification and recovery email delivery are required. Keep `SCOPEFORGE_CORS_ORIGINS` empty for a same-origin dashboard. Only add exact trusted origins when a separate browser frontend requires CORS.
 
+For a multi-worker or multi-replica deployment, configure a managed Redis-compatible service using `SCOPEFORGE_RATE_LIMIT_REDIS_URL=rediss://...` and a unique `SCOPEFORGE_RATE_LIMIT_HASH_SECRET` generated with `python3 -c "import secrets; print(secrets.token_urlsafe(48))"`. Keep both values in deployment secrets, not Git. Leave both empty for the default single-process in-memory limiter. Redis must be reachable from every application worker and should be private to the application network. If configured Redis becomes unavailable, API requests fail closed with HTTP 503; the service will not silently fall back to independent per-worker counters.
+
 Use the real public HTTPS URL in `SCOPEFORGE_PUBLIC_URL`; email links must not point to localhost. Never put secrets in Git, image layers, screenshots or support logs.
 
 ## 3. Validate and start
