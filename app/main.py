@@ -5,6 +5,7 @@ from fastapi.responses import RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
 import os
+import hmac
 from urllib.parse import quote, urlsplit
 
 from app.modules.ip_intelligence import InvalidIPAddress, lookup_public_ip, provider_service
@@ -22,6 +23,7 @@ from app.login_security import LoginAttemptLimiter
 from app.email_delivery import EmailDeliveryError, send_password_reset_email, send_email_verification
 from app.version import __version__
 from app.configuration import validate_configuration_or_raise
+from app.observability import render_metrics, update_provider_metrics
 
 API_TAGS = [
     {"name": "System", "description": "Public health and service-readiness information."},
@@ -90,6 +92,24 @@ app.mount("/static",StaticFiles(directory=STATIC_DIR),name="static")
 async def root():
     from fastapi.responses import FileResponse
     return FileResponse(STATIC_DIR/"index.html")
+
+@app.get("/metrics", include_in_schema=False)
+async def prometheus_metrics(request: Request):
+    """Expose low-cardinality Prometheus metrics only with an explicit scrape token."""
+    expected = os.environ.get("SCOPEFORGE_METRICS_TOKEN", "").strip()
+    if not expected:
+        raise HTTPException(status_code=404, detail="Not found.")
+    scheme, separator, supplied = request.headers.get("authorization", "").partition(" ")
+    if (
+        scheme.lower() != "bearer"
+        or not separator
+        or not hmac.compare_digest(supplied.strip(), expected)
+    ):
+        raise HTTPException(status_code=404, detail="Not found.")
+    update_provider_metrics(provider_service.dashboard_status())
+    payload, media_type = render_metrics()
+    return Response(content=payload, media_type=media_type)
+
 
 @app.get("/health",tags=["System"])
 async def health():
