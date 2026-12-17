@@ -176,3 +176,9 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Generate Sigstore-backed SLSA build provenance for tagged release candidate artifacts
 - [x] Verify each source, image archive, SBOM and checksum artifact against the expected repository workflow identity
 - [x] Provide a consumer-side helper to verify SHA-256 manifests and expected GitHub workflow attestations\n- [ ] Exercise independent verification against a downloaded artifact from a completed tagged release
+
+
+## Release consumer verification hardening
+- [x] Reject artifact paths outside the checksum-manifest directory before provenance verification
+- [x] Verify GitHub CLI attestation failures propagate as non-zero helper failures without a success message
+- [x] Add integration tests for both failure paths using temporary files and a stub CLI
