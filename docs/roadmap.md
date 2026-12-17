@@ -233,3 +233,10 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Run the image as a dedicated non-root user with a read-only root filesystem and all Linux capabilities dropped
 - [x] Enforce no-new-privileges and bound process count, memory, CPU, open files and temporary storage in the supplied Compose deployment
 - [x] Add regression coverage and deployment guidance for the runtime security boundary
+
+
+## Container image security
+- [x] Build the container image in CI and scan OS/application-library vulnerabilities on pull requests, main-branch pushes, weekly schedule and manual dispatch
+- [x] Upload Trivy SARIF findings to GitHub code scanning and fail CI for fixable HIGH/CRITICAL findings
+- [ ] Review scan findings and remediate any applicable vulnerabilities; re-run scans after base-image/dependency updates
+
