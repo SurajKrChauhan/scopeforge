@@ -9,8 +9,8 @@ LABEL org.opencontainers.image.title="ScopeForge" \
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 RUN groupadd --system scopeforge && useradd --system --gid scopeforge --home-dir /app scopeforge && mkdir -p /app/data && chown scopeforge:scopeforge /app/data
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+COPY requirements.lock .
+RUN python -m pip install --no-cache-dir --require-hashes -r requirements.lock
 COPY app ./app
 USER scopeforge
 EXPOSE 8000
