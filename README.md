@@ -68,7 +68,7 @@ docker compose up --build
 
 Open `http://127.0.0.1:8000`. Stop it with `docker compose down`.
 
-The supplied Compose service uses a read-only root filesystem, drops Linux capabilities, enables `no-new-privileges`, and provides a temporary `/tmp`. GitHub Actions checks that the Docker image builds; the Compose service has not yet been runtime-tested on every host. The optional API bearer token is a single-operator access gate, separate from user accounts. Tool APIs require account sessions by default; the operator token can be used for administration and automation. Keep the service on a trusted network until outbound network controls and account recovery features are implemented.
+The supplied Compose service uses a read-only root filesystem, drops Linux capabilities, enables `no-new-privileges`, provides a temporary `/tmp`, rotates container logs, and persists SQLite data in a named volume. CI validates the Compose configuration, builds the image, and runs a container health smoke test. Follow [the deployment guide](docs/deployment.md) for configuration, updates, backup/restore and reverse-proxy setup. The optional API bearer token is a single-operator access gate, separate from user accounts. Tool APIs require account sessions by default; the operator token can be used for administration and automation. Do not expose the application directly to the public internet; use a trusted HTTPS reverse proxy and complete the [deployment security checklist](docs/deployment-security.md).
 
 ## Browser and API security headers
 
