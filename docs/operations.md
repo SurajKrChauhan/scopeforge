@@ -28,7 +28,11 @@ Do not ask users to send bearer tokens, session cookies, CSRF tokens, passwords,
 
 The request audit middleware intentionally records only request ID, HTTP method, response status and elapsed milliseconds. It does not log client IP addresses, URL paths, query strings, request bodies, authorization headers, cookies, lookup targets or provider credentials. Keep this boundary intact when adding diagnostics.
 
-The rate limiter and audit correlation are process-local. Use a trusted reverse proxy or shared edge service for distributed rate limiting across multiple workers or replicas. Configure log retention and access controls in the deployment platform; logs may still contain operational metadata and should not be made public.
+The request audit correlation remains process-local. The API rate limiter is process-local by default; set both `SCOPEFORGE_RATE_LIMIT_REDIS_URL` and `SCOPEFORGE_RATE_LIMIT_HASH_SECRET` to use one atomic sliding-window limit across workers and replicas. Production configuration requires a TLS-protected `rediss://` endpoint and a unique random hash secret of at least 32 characters. Redis keys contain an HMAC of the client address rather than the address itself and expire automatically. Do not expose Redis publicly.
+
+When shared Redis is configured but cannot be reached, API requests receive HTTP 503 with a short Retry-After value. ScopeForge deliberately does not fall back to separate in-memory counters, because doing so would silently weaken a distributed limit. Health and readiness endpoints remain available for diagnostics. Monitor Redis availability and API 503/429 rates, and configure log retention and access controls in the deployment platform; logs may still contain operational metadata and should not be made public.
+
+Without Redis configuration, the existing bounded process-local limiter remains active for single-process deployments.
 
 ## Operational checklist
 
