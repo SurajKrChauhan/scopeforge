@@ -19,6 +19,12 @@ def test_docker_image_version_default_matches_application_version():
     assert match.group(1) == __version__
 
 
+def test_docker_base_image_is_pinned_to_verified_multi_platform_digest():
+    dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+    match = re.search(r"^FROM (python:3\\.11-slim@sha256:[0-9a-f]{64})$", dockerfile, re.MULTILINE)
+    assert match, "Dockerfile must pin the Python 3.11 slim base image to a full SHA-256 manifest digest"
+
+
 def test_changelog_documents_current_development_version():
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert f"`{__version__}`" in changelog
