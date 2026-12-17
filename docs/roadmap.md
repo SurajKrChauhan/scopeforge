@@ -127,8 +127,8 @@ A feature is complete only after implementation, automated tests, and documentat
 
 
 ## Database backup and restore hardening
-- [ ] Add a consistent SQLite online-backup utility with owner-only backup file permissions
-- [ ] Verify SQLite integrity and required account tables before accepting a backup
-- [ ] Restore only validated backups using atomic replacement while the application is stopped
-- [ ] Add automated backup, restore, corruption-rejection and schema-validation tests
-- [ ] Document safe Docker Compose backup, verification and restore procedures
+- [x] Add a consistent SQLite online-backup utility with owner-only backup file permissions
+- [x] Verify SQLite integrity and required account tables before accepting a backup
+- [x] Restore only validated backups using atomic replacement while the application is stopped
+- [x] Add automated backup, restore, corruption-rejection and schema-validation tests
+- [x] Document safe Docker Compose backup, verification and restore procedures
