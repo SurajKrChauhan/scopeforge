@@ -181,6 +181,13 @@ const passwordChangePanel = document.querySelector("#password-change");
 const currentPasswordInput = document.querySelector("#current-password");
 const newPasswordInput = document.querySelector("#new-password");
 const changePasswordButton = document.querySelector("#change-password");
+const accountPrivacyControls = document.querySelector("#account-privacy-controls");
+const exportAccountDataButton = document.querySelector("#export-account-data");
+const showDeleteAccountButton = document.querySelector("#show-delete-account");
+const deleteAccountPanel = document.querySelector("#delete-account-panel");
+const deleteAccountPassword = document.querySelector("#delete-account-password");
+const confirmDeleteAccountButton = document.querySelector("#confirm-delete-account");
+const accountPrivacyNote = document.querySelector("#account-privacy-note");
 function setAccountToken(_token) {
  // Account bearer tokens are no longer stored in browser storage; the server
  // issues an HttpOnly session cookie and a separate readable CSRF cookie.
@@ -286,6 +293,7 @@ accountForm.addEventListener("submit", async event => {
   window.dispatchEvent(new Event("scopeforge:account-ready"));
   accountLogout.hidden = false;
    passwordChangePanel.hidden = false;
+  accountPrivacyControls.hidden = false;
   sessionsPanel.hidden = false;
   await loadHistory();
   await loadSessions();
@@ -342,6 +350,9 @@ accountLogout.addEventListener("click", async () => {
   renderHistory();
   sessionsPanel.hidden = true;
   passwordChangePanel.hidden = true;
+  accountPrivacyControls.hidden = true;
+  deleteAccountPanel.hidden = true;
+  deleteAccountPassword.value = "";
   accountLogout.hidden = true;
   accountNote.textContent = "Signed out successfully.";
   window.dispatchEvent(new Event("scopeforge:account-signed-out"));
@@ -360,6 +371,7 @@ async function restoreAccountSession() {
   window.dispatchEvent(new Event("scopeforge:account-ready"));
   accountLogout.hidden = false;
   passwordChangePanel.hidden = false;
+  accountPrivacyControls.hidden = false;
   sessionsPanel.hidden = false;
   await loadHistory();
   await loadSessions();
@@ -369,3 +381,58 @@ async function restoreAccountSession() {
  }
 }
 restoreAccountSession();
+
+
+exportAccountDataButton.addEventListener("click", async () => {
+ exportAccountDataButton.disabled = true;
+ accountPrivacyNote.textContent = "Preparing your account export…";
+ try {
+  const response = await apiFetch("/api/v1/auth/export");
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.detail || "Could not export account data.");
+  const blob = new Blob([JSON.stringify(data, null, 2)], {type:"application/json"});
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "scopeforge-account-data.json";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  accountPrivacyNote.textContent = "Your account export has been prepared.";
+ } catch (error) { accountPrivacyNote.textContent = error.message; }
+ finally { exportAccountDataButton.disabled = false; }
+});
+showDeleteAccountButton.addEventListener("click", () => {
+ deleteAccountPanel.hidden = !deleteAccountPanel.hidden;
+ if (!deleteAccountPanel.hidden) deleteAccountPassword.focus();
+});
+confirmDeleteAccountButton.addEventListener("click", async () => {
+ const current_password = deleteAccountPassword.value;
+ if (!current_password) { accountPrivacyNote.textContent = "Enter your current password to confirm deletion."; return; }
+ if (!window.confirm("Permanently delete your ScopeForge account and its saved activity? This cannot be undone.")) return;
+ confirmDeleteAccountButton.disabled = true;
+ accountPrivacyNote.textContent = "Deleting your account…";
+ try {
+  const response = await fetch("/api/v1/auth/account", {
+   method:"DELETE",
+   headers:{"Content-Type":"application/json", ...(csrfCookie()?{"X-CSRF-Token":csrfCookie()}:{})},
+   credentials:"same-origin",
+   body:JSON.stringify({current_password})
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.detail || "Could not delete account.");
+  setAccountToken("");
+  serverHistory = [];
+  renderHistory();
+  sessionsPanel.hidden = true;
+  passwordChangePanel.hidden = true;
+  accountPrivacyControls.hidden = true;
+  accountLogout.hidden = true;
+  deleteAccountPassword.value = "";
+  accountNote.textContent = data.message || "Account deleted.";
+  accountPrivacyNote.textContent = "";
+  window.dispatchEvent(new Event("scopeforge:account-signed-out"));
+ } catch (error) { accountPrivacyNote.textContent = error.message; }
+ finally { confirmDeleteAccountButton.disabled = false; }
+});
