@@ -18,6 +18,12 @@ services:
       SCOPEFORGE_SMTP_SSL: ${SCOPEFORGE_SMTP_SSL:-false}
       SCOPEFORGE_SMTP_STARTTLS: ${SCOPEFORGE_SMTP_STARTTLS:-true}
     restart: unless-stopped
+    stop_grace_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     init: true
     read_only: true
     cap_drop:
