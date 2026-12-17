@@ -62,3 +62,33 @@ def test_fetch_rejects_multicast_ip_literal(monkeypatch):
 def test_fetch_rejects_ipv6_transition_addresses(address):
     with pytest.raises(ValueError):
         fetch_public_https_sync(f"https://[{address}]/")
+
+
+@pytest.mark.parametrize("url", [
+    "http://example.com/",
+    "https://user:password@example.com/",
+    "https://example.com:8443/",
+])
+def test_fetch_rejects_unsafe_url_forms_before_connecting(url, monkeypatch):
+    called = False
+
+    def fake_request(*args, **kwargs):
+        nonlocal called
+        called = True
+        raise AssertionError("unsafe URL must not connect")
+
+    monkeypatch.setattr("app.modules.safe_http._request_one", fake_request)
+    with pytest.raises(ValueError):
+        fetch_public_https_sync(url)
+    assert called is False
+
+
+def test_fetch_rejects_response_body_over_limit(monkeypatch):
+    monkeypatch.setattr(socket, "getaddrinfo", lambda *args, **kwargs: _answers("8.8.8.8"))
+    monkeypatch.setattr(
+        "app.modules.safe_http._request_one",
+        lambda *args, **kwargs: (b"12345", 200, httpx.Headers({"content-type": "text/plain"})),
+    )
+
+    with pytest.raises(LookupError, match="response exceeded"):
+        fetch_public_https_sync("https://example.com/", max_bytes=4)
