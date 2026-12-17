@@ -149,3 +149,10 @@ A feature is complete only after implementation, automated tests, and documentat
 - [ ] Complete an authorized penetration test and remediate findings (requires a separately authorized staging assessment)
 - [x] Add a hardened Nginx TLS reverse-proxy reference configuration and automated baseline-directive regression test (live certificate/proxy validation remains a deployment-stage task)
 - [x] Add security regression tests for account isolation, CSRF, outbound URL/redirect controls, response bounds and request limits; document the authorized staging assessment plan
+
+
+## Production readiness and release validation
+- [x] Add automated regression checks that application version, Dockerfile default and changelog stay aligned
+- [x] Derive the CI Docker image version from the application's single source of truth and verify the OCI version label
+- [ ] Perform a real staging deployment smoke test for HTTPS proxy, readiness, authentication, SMTP and backup/restore (requires operator-provided staging environment)
+- [ ] Complete the separately authorized staging penetration test
