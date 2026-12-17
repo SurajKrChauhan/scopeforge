@@ -170,3 +170,9 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Generate a CycloneDX SBOM for Python requirements and verify SHA-256 checksums for all release candidate files
 - [x] Reject secret/local-state path patterns in the packaged source archive and retain candidate artifacts for 30 days
 - [ ] Publish artifacts with an approved GitHub Release after staging sign-off
+
+
+## Release provenance and verification
+- [x] Generate Sigstore-backed SLSA build provenance for tagged release candidate artifacts
+- [x] Verify each source, image archive, SBOM and checksum artifact against the expected repository workflow identity
+- [ ] Document and exercise independent verification against a downloaded artifact from a completed tagged release
