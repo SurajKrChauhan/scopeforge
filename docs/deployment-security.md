@@ -69,3 +69,8 @@ ScopeForge is still a security-hardened development project, not a production-ce
 ## Outbound egress enforcement
 
 Use the [outbound egress policy guide](egress-policy.md) to configure host/container/cloud firewall controls, an FQDN-aware egress gateway, and a deployment verification checklist. Compose does not enforce outbound destination policy by itself. Validate the policy from the container network namespace before exposing the service; preserve application-level destination validation as defense in depth.
+
+
+## Threat model
+
+Review the [ScopeForge threat model](threat-model.md) before public deployment and whenever authentication, data flows, providers, outbound networking or deployment topology changes. It documents current controls and known gaps; it is not an independent penetration test or production certification.
