@@ -60,7 +60,7 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Container deployment guide, Compose validation and runtime health smoke test in CI
 - [x] Accessibility and mobile UI improvements: skip navigation, labelled controls, live status announcements, Escape-to-close and focus restoration, visible keyboard focus, reduced-motion support, and compact mobile layouts
 
-## Safety requirements
+## Production security hardening\n- [x] Bound process-local login, password-reset and email-verification limiter state; periodically prune expired client buckets and test capacity eviction\n\n## Safety requirements
 - Only public, consent-based data sources.
 - Active checks only for assets the operator owns or is authorized to assess.
 - Never expose API keys in the browser or commit secrets.
