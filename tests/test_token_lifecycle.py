@@ -37,6 +37,6 @@ def test_recovery_token_creation_prunes_only_old_expired_or_consumed_rows(tmp_pa
             assert hashlib.sha256((table + "-old-used").encode()).hexdigest() not in hashes
             assert hashlib.sha256((table + "-recent-expired").encode()).hexdigest() in hashes
             assert hashlib.sha256((table + "-active").encode()).hexdigest() in hashes
-            assert len(remaining) == 3  # two retained records plus the new reset token, where applicable
+            assert len(remaining) == (3 if table == "password_reset_tokens" else 2)
 
     assert database.create_email_verification(user["id"]) is not None
