@@ -1,0 +1,16 @@
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+
+rule_files:
+  - /etc/prometheus/alerts/scopeforge.yml
+
+scrape_configs:
+  - job_name: scopeforge
+    metrics_path: /metrics
+    scheme: http
+    static_configs:
+      # Replace with the private address of each ScopeForge instance.
+      - targets: ["scopeforge:8000"]
+    bearer_token_file: /etc/prometheus/secrets/scopeforge_metrics_token
+    scrape_timeout: 10s
