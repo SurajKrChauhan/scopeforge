@@ -205,3 +205,68 @@ def test_security_headers_add_hsts_only_for_https():
         assert headers[b"strict-transport-security"] == b"max-age=31536000"
 
     asyncio.run(scenario())
+
+class _SharedRedisFake:
+    def __init__(self):
+        self.entries = {}
+        self.last_key = None
+
+    async def eval(self, script, key_count, key, window_ms, maximum, member):
+        self.last_key = key
+        entries = self.entries.setdefault(key, [])
+        if len(entries) >= int(maximum):
+            return [0, 1]
+        entries.append(member)
+        return [1, 0]
+
+
+class _UnavailableRedisFake:
+    async def eval(self, *args):
+        raise ConnectionError("private backend detail must not reach the response")
+
+
+def test_shared_redis_limiter_coordinates_independent_workers_and_hashes_client():
+    async def scenario():
+        backend = _SharedRedisFake()
+        secret = "rate-limit-hash-secret-with-more-than-32-characters"
+        first_worker = RateLimitAuditMiddleware(
+            _ok_app, requests=1, window_seconds=60,
+            redis_client=backend, hash_secret=secret,
+        )
+        second_worker = RateLimitAuditMiddleware(
+            _ok_app, requests=1, window_seconds=60,
+            redis_client=backend, hash_secret=secret,
+        )
+        first = await _request(first_worker, client=("203.0.113.10", 1000))
+        second = await _request(second_worker, client=("203.0.113.10", 2000))
+        assert first[0]["status"] == 200
+        assert second[0]["status"] == 429
+        assert "203.0.113.10" not in backend.last_key
+        assert backend.last_key.startswith("scopeforge:rate-limit:")
+
+    asyncio.run(scenario())
+
+
+def test_shared_redis_failure_fails_closed_without_leaking_backend_error():
+    async def scenario():
+        middleware = RateLimitAuditMiddleware(
+            _ok_app, redis_client=_UnavailableRedisFake(),
+            hash_secret="rate-limit-hash-secret-with-more-than-32-characters",
+        )
+        response = await _request(middleware)
+        assert response[0]["status"] == 503
+        headers = dict(response[0]["headers"])
+        assert headers[b"retry-after"] == b"5"
+        assert b"private backend detail" not in response[1]["body"]
+        assert b"x-request-id" in headers
+
+    asyncio.run(scenario())
+
+
+def test_shared_redis_requires_a_hash_secret_and_fails_closed():
+    async def scenario():
+        middleware = RateLimitAuditMiddleware(_ok_app, redis_client=_SharedRedisFake(), hash_secret="")
+        response = await _request(middleware)
+        assert response[0]["status"] == 503
+
+    asyncio.run(scenario())
