@@ -64,3 +64,8 @@ ScopeForge is still a security-hardened development project, not a production-ce
 - Redirects are not followed by the shared HTTPS transport. RDAP and web-inspection callers reject 3xx responses rather than making a second request to an unvalidated destination.
 - The outbound address policy rejects non-global, reserved, multicast and IPv4-mapped destinations, plus IPv6 NAT64, 6to4 and Teredo transition ranges. This prevents transition-address encodings from bypassing ordinary private-address checks.
 - Keep deployment-level egress filtering enabled as defense in depth. Application validation is not a substitute for host/firewall/cloud-network controls; allow only required public provider traffic and block loopback, private, link-local, metadata-service and control-plane ranges.
+
+
+## Outbound egress enforcement
+
+Use the [outbound egress policy guide](egress-policy.md) to configure host/container/cloud firewall controls, an FQDN-aware egress gateway, and a deployment verification checklist. Compose does not enforce outbound destination policy by itself. Validate the policy from the container network namespace before exposing the service; preserve application-level destination validation as defense in depth.
