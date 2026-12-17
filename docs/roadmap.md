@@ -59,7 +59,7 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Localhost-only Compose port binding and trusted forwarded-header configuration example
 - [x] Reverse-proxy/HTTPS deployment security checklist
 - [x] Container deployment guide, Compose validation and runtime health smoke test in CI
-- [ ] Accessibility and mobile UI improvements
+- [x] Accessibility and mobile UI improvements: skip navigation, labelled controls, live status announcements, Escape-to-close and focus restoration, visible keyboard focus, reduced-motion support, and compact mobile layouts
 
 ## Safety requirements
 - Only public, consent-based data sources.
