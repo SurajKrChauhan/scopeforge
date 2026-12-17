@@ -517,3 +517,16 @@ def test_release_workflow_records_source_revision_in_image_metadata():
     assert 'org.opencontainers.image.revision="${SCOPEFORGE_REVISION}"' in dockerfile
     assert 'org.opencontainers.image.revision' in workflow
     assert 'bash scripts/package-release-source.sh' in workflow
+
+
+def test_dependency_lock_freshness_workflow_is_scheduled_and_hash_enforced():
+    workflow = (ROOT / ".github" / "workflows" / "dependency-lock-freshness.yml").read_text(encoding="utf-8")
+    assert 'cron: "37 4 * * 3"' in workflow
+    assert '"requirements.txt"' in workflow
+    assert '"requirements.lock"' in workflow
+    assert '"pip==25.3"' in workflow
+    assert '"pip-tools==7.5.2"' in workflow
+    assert "--check" in workflow
+    assert "--generate-hashes" in workflow
+    assert "pip install --require-hashes -r requirements.lock" in workflow
+    assert "permissions:\n  contents: read" in workflow
