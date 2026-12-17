@@ -465,3 +465,36 @@ def test_cookie_account_deletion_requires_csrf_token(tmp_path, monkeypatch):
                               headers={"Origin":"http://testserver", "X-CSRF-Token":client.cookies.get("scopeforge_csrf")})
     assert accepted.status_code == 200
     assert client.get("/api/v1/auth/me").status_code == 401
+
+
+def test_https_public_url_sets_secure_session_cookies_behind_http_proxy(tmp_path, monkeypatch):
+    monkeypatch.setenv("SCOPEFORGE_DATABASE_PATH", str(tmp_path / "secure-cookie.sqlite3"))
+    monkeypatch.setenv("SCOPEFORGE_PUBLIC_URL", "https://scopeforge.example")
+    monkeypatch.delenv("SCOPEFORGE_COOKIE_SECURE", raising=False)
+    client = make_client(base_url="http://testserver")
+    password = "a-very-long-test-password-123"
+    assert client.post("/api/v1/auth/register", json={
+        "username": "secure_cookie_user",
+        "email": "secure-cookie@example.com",
+        "password": password,
+    }).status_code == 201
+
+    login = client.post("/api/v1/auth/login", json={
+        "identity": "secure_cookie_user", "password": password,
+    })
+    assert login.status_code == 200
+    set_cookies = login.headers.get_list("set-cookie")
+    assert any("scopeforge_session=" in value and "secure" in value.lower() for value in set_cookies)
+    assert any("scopeforge_csrf=" in value and "secure" in value.lower() for value in set_cookies)
+
+    csrf = client.cookies.get("scopeforge_csrf")
+    session = client.cookies.get("scopeforge_session")
+    logout = client.post("/api/v1/auth/logout", headers={
+        "Cookie": f"scopeforge_session={session}; scopeforge_csrf={csrf}",
+        "Origin": "http://testserver",
+        "X-CSRF-Token": csrf,
+    })
+    assert logout.status_code == 200
+    cleared = logout.headers.get_list("set-cookie")
+    assert any("scopeforge_session=" in value and "secure" in value.lower() for value in cleared)
+    assert any("scopeforge_csrf=" in value and "secure" in value.lower() for value in cleared)
