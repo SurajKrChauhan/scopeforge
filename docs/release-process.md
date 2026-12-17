@@ -56,7 +56,7 @@ bash scripts/verify-release-artifacts.sh \
   SHA256SUMS
 ```
 
-The script verifies the complete checksum manifest before checking each supplied file's GitHub attestation. It restricts the expected signer to `SurajKrChauhan/scopeforge/.github/workflows/release-validation.yml`. Use `--repo OWNER/REPO` for a fork or a renamed repository, but only when that repository's release workflow is the trusted publisher. A checksum match alone does not establish publisher identity; the attestation check is required.
+The script verifies the complete checksum manifest before checking each supplied file's GitHub attestation. It also requires every supplied artifact to be in the manifest and stored beside it, preventing an unlisted file from being passed through to provenance verification. It restricts the expected signer to `SurajKrChauhan/scopeforge/.github/workflows/release-validation.yml`. Use `--repo OWNER/REPO` for a fork or a renamed repository, but only when that repository's release workflow is the trusted publisher. A checksum match alone does not establish publisher identity; the attestation check is required.
 
 The script is a consumer-side helper and does not download files, authenticate the GitHub CLI, or establish that a release is safe to deploy. Do not run or deploy an artifact solely because these checks pass. Independent verification against a real downloaded tagged-release artifact remains pending until an operator-approved tag has completed the release workflow.
 
