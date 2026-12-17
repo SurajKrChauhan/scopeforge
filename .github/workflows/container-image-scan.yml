@@ -1,0 +1,53 @@
+name: Container Image Vulnerability Scan
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "41 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  scan-container:
+    name: Build and scan container image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Build local container image
+        run: docker build --tag scopeforge:ci --build-arg "SCOPEFORGE_REVISION=$GITHUB_SHA" .
+
+      - name: Scan image and create SARIF report
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: scopeforge:ci
+          format: sarif
+          output: trivy-results.sarif
+          vuln-type: os,library
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "0"
+          version: v0.69.3
+
+      - name: Upload vulnerability findings to GitHub code scanning
+        if: always() && hashFiles('trivy-results.sarif') != ''
+        uses: github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063
+        with:
+          sarif_file: trivy-results.sarif
+          category: container-image
+
+      - name: Fail on fixable high or critical vulnerabilities
+        run: |
+          trivy image \
+            --exit-code 1 \
+            --ignore-unfixed \
+            --severity CRITICAL,HIGH \
+            --vuln-type os,library \
+            scopeforge:ci
