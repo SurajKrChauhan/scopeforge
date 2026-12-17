@@ -4,7 +4,7 @@
 
 ScopeForge is an open-source, modular toolkit for ethical research, network intelligence, domain analysis, and authorized security investigations.
 
-> **Status:** v1.0.0 hardening in progress. The dashboard and API are being built incrementally. Automated tests and Docker image builds run in GitHub Actions.
+> **Current version:** `0.9.0` (development). Version metadata is shared by the API health endpoint and Docker image labels. The `1.0.0` release is not published yet; see the [release process](docs/release-process.md). Automated tests and Docker image builds run in GitHub Actions.
 
 ## Current modules
 
