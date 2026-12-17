@@ -140,3 +140,11 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Validate shared-rate-limit configuration and document deployment, privacy and outage behavior
 - [x] Add token-protected Prometheus metrics for API errors, latency, throttling, provider health and backend availability; provide starter alert rules
 - [x] Define deployment log retention, access controls and operational incident-response procedures
+
+
+## Advanced security hardening
+- [x] Harden outbound destination classification against reserved and IPv6 transition ranges; share the policy across DNS resolution, reverse DNS and pinned HTTPS requests
+- [ ] Add deployment-level outbound egress restrictions and a verification checklist for host/container/cloud firewall rules
+- [ ] Complete a documented threat model covering trust boundaries, abuse cases and residual risks
+- [ ] Complete an authorized penetration test and remediate findings
+- [ ] Add deployment TLS configuration validation and security regression coverage
