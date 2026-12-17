@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 from app import main
 
 
-client = TestClient(main.app)
+client = TestClient(main.app, client=("192.0.2.200", 1234))
 
 
 def test_health_endpoint_reports_current_version():
