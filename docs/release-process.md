@@ -42,6 +42,10 @@ After the release commit is merged and all required checks pass:
 
 Do not publish a release from a commit with failing or pending required checks. Do not claim a stable release until the tag and GitHub Release actually exist.
 
+## Dependency lock freshness monitoring
+
+The dependency lock freshness workflow runs weekly and whenever dependency inputs or its own definition change. It uses the same pinned Python 3.11, pip and pip-tools versions as lock generation, then runs `pip-compile --check` with SHA-256 hash generation. A stale or inconsistent lock fails visibly instead of silently changing the committed lock. The workflow also verifies that the committed lock can still be installed with `--require-hashes`. Review dependency updates and regenerate/commit `requirements.lock` through the lock-generation process; this check does not auto-merge or silently rewrite dependency versions.
+
 ## Docker image metadata
 
 The Dockerfile sets OCI title, version, license and source labels. When building a release image, pass the same version explicitly:
