@@ -37,7 +37,8 @@ ScopeForge is still a security-hardened development project, not a production-ce
 - For multiple workers or replicas, configure shared API rate limiting with `SCOPEFORGE_RATE_LIMIT_REDIS_URL` and a unique `SCOPEFORGE_RATE_LIMIT_HASH_SECRET` (at least 32 random characters). Production requires a TLS-protected `rediss://` endpoint. The Redis-backed API limiter is atomic across workers; login/recovery throttles remain process-local and still require trusted-edge shared throttling. If Redis is unavailable, API requests fail closed with HTTP 503 rather than silently reverting to per-process limits.
 - Restrict outbound network access and continue SSRF/DNS-rebinding hardening before allowing untrusted users to submit URLs.
 - Pin and audit dependencies, scan container images, monitor security advisories, and rotate secrets on a documented schedule.
-- Add centralized alerting, log retention rules, incident response, privacy disclosures, and data-retention policies.
+- Configure the optional token-protected Prometheus endpoint only on a private monitoring network; store its separate scrape token as a deployment secret and configure Alertmanager notification credentials outside Git. Review the starter rules in `deploy/prometheus/alerts.yml`.
+- Establish deployment log retention/access controls, incident response, privacy disclosures, and data-retention policies. Metrics do not replace protected operational logs.
 - Run a threat model, penetration test, TLS configuration test, backup/restore test, and deployment-specific security review.
 
 ## Smoke tests after deployment
