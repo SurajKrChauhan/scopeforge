@@ -54,6 +54,7 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Ordered public IP provider fallback with optional ipapi.co adapter
 - [x] Provider health counters and process-local circuit breaker
 - [x] Bounded five-minute in-memory public IP result cache with copy-safe reads
+- [x] Authenticated read-only provider operations dashboard with health, request, failover and cache metrics
 - [x] Explicit CORS origin allowlist (disabled by default; wildcard rejected)
 - [x] Localhost-only Compose port binding and trusted forwarded-header configuration example
 - [x] Reverse-proxy/HTTPS deployment security checklist
