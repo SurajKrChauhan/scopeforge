@@ -95,3 +95,32 @@ def test_error_diagnostics_never_echo_secret_values():
 def test_startup_validator_raises_for_invalid_configuration():
     with pytest.raises(RuntimeError, match="Invalid ScopeForge configuration"):
         validate_configuration_or_raise({"SCOPEFORGE_API_TOKEN": "tiny"})
+
+
+def test_production_rejects_reserved_example_domains():
+    errors, _ = validate_configuration({
+        "SCOPEFORGE_ENV": "production",
+        "SCOPEFORGE_PUBLIC_URL": "https://your-domain.example",
+    })
+    assert any("public hostname" in error for error in errors)
+
+
+def test_production_rejects_wildcard_inside_proxy_allowlist():
+    errors, _ = validate_configuration({
+        "SCOPEFORGE_ENV": "production",
+        "SCOPEFORGE_PUBLIC_URL": "https://scopeforge.example.com",
+        "FORWARDED_ALLOW_IPS": "172.20.0.2,*",
+    })
+    assert any("FORWARDED_ALLOW_IPS" in error for error in errors)
+
+
+def test_rejects_placeholder_smtp_password_and_invalid_port():
+    errors, _ = validate_configuration({
+        "SCOPEFORGE_SMTP_HOST": "smtp.example.com",
+        "SCOPEFORGE_SMTP_USERNAME": "mailer",
+        "SCOPEFORGE_SMTP_PASSWORD": "password",
+        "SCOPEFORGE_EMAIL_FROM": "noreply@example.com",
+        "SCOPEFORGE_SMTP_PORT": "70000",
+    })
+    assert any("SCOPEFORGE_SMTP_PASSWORD" in error for error in errors)
+    assert any("SCOPEFORGE_SMTP_PORT" in error for error in errors)
