@@ -208,3 +208,10 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Document exact-run download commands and verify the checksum manifest separately from its payload files.
 - [x] Add regression tests for upload naming, retention and consumer download instructions.
 - [ ] Independently download and verify artifacts from an operator-approved successful tagged release.
+
+
+## Release candidate reproducibility and build consistency
+- [x] Package source archives with commit-derived Git metadata and timestamp-free gzip compression.
+- [x] Add a byte-for-byte integration test proving repeated source packaging from the same commit is identical.
+- [x] Embed and verify the exact Git revision in the Docker image OCI metadata.
+- [ ] Pin the Docker base image by digest and lock transitive build dependencies before claiming byte-identical container image builds.
