@@ -156,3 +156,10 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Derive the CI Docker image version from the application's single source of truth and verify the OCI version label
 - [ ] Perform a real staging deployment smoke test for HTTPS proxy, readiness, authentication, SMTP and backup/restore (requires operator-provided staging environment)
 - [ ] Complete the separately authorized staging penetration test
+
+
+## Tagged release validation
+- [x] Validate semantic version tags against the single application version and a matching changelog release section
+- [x] Run tests, JavaScript syntax checks, dependency audit, Compose validation and Docker image metadata checks on tagged releases
+- [x] Smoke-test container liveness and persistent-storage readiness before considering a tag validated
+- [ ] Publish a GitHub Release and deploy a validated tag only after operator approval and staging sign-off
