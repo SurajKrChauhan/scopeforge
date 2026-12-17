@@ -67,3 +67,9 @@ A feature is complete only after implementation, automated tests, and documentat
 - Never expose API keys in the browser or commit secrets.
 - Avoid doxxing, stalking, private-account enumeration, and unauthorized personal-data collection.
 - Every external integration must document its data flow, terms, limits, and privacy implications.
+
+
+## Account privacy controls
+- [x] Download a privacy-safe JSON export of account profile and activity metadata
+- [x] Permanently delete an account after current-password confirmation, cascading dependent sessions and activity
+- [x] Dashboard controls, CSRF protection, automated ownership/deletion tests and documentation
