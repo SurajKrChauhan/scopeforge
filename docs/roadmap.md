@@ -193,3 +193,10 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Pin checkout, setup, attestation, artifact-upload, CodeQL and SBOM actions to full immutable commit SHAs.
 - [x] Add regression coverage requiring every external GitHub Action reference in workflow YAML to use a 40-character commit SHA.
 - [x] Document safe action-update and upstream-review procedure.
+
+
+### Release workflow permissions and artifact security review
+- [x] Keep repository-wide workflow permissions read-only and scope provenance/CodeQL write permissions to the jobs that require them.
+- [x] Validate source archives for unsafe paths, links, sensitive filenames and PEM private-key material before checksumming.
+- [x] Reject symlinked consumer artifacts/manifests and checksum entries containing paths or duplicates.
+- [x] Add regression coverage and document the remaining limits of targeted secret-pattern checks.
