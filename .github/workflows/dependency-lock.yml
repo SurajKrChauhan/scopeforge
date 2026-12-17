@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   resolve-lock:
@@ -34,6 +34,15 @@ jobs:
             requirements.txt
       - name: Verify hash-enforced installation
         run: python -m pip install --require-hashes -r requirements.lock
+      - name: Commit refreshed lock when dependencies change
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add requirements.lock
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: refresh hash-locked Python dependencies"
+            git push origin HEAD:main
+          fi
       - name: Upload resolved lock candidate
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
