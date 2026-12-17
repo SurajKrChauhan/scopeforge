@@ -21,6 +21,7 @@ from app import database
 from app.login_security import LoginAttemptLimiter
 from app.email_delivery import EmailDeliveryError, send_password_reset_email, send_email_verification
 from app.version import __version__
+from app.configuration import validate_configuration_or_raise
 
 API_TAGS = [
     {"name": "System", "description": "Public health and service-readiness information."},
@@ -53,6 +54,14 @@ app = FastAPI(
     contact={"name": "ScopeForge maintainers", "url": "https://github.com/SurajKrChauhan/scopeforge"},
     license_info={"name": "Apache-2.0", "url": "https://www.apache.org/licenses/LICENSE-2.0"},
 )
+@app.on_event("startup")
+def validate_startup_configuration():
+    """Reject unsafe deployment settings before serving application traffic."""
+    import logging
+    for warning in validate_configuration_or_raise():
+        logging.getLogger("scopeforge.configuration").warning(warning)
+
+
 login_limiter = LoginAttemptLimiter(attempts=5, window_seconds=900)
 password_reset_limiter = LoginAttemptLimiter(attempts=3, window_seconds=900)
 email_verification_limiter = LoginAttemptLimiter(attempts=3, window_seconds=900)
