@@ -39,8 +39,12 @@ jobs:
             --generate-hashes \
             --allow-unsafe \
             --strip-extras \
-            --check \
-            --output-file requirements.lock \
+            --output-file /tmp/requirements.lock.generated \
             requirements.txt
+          if ! cmp --silent requirements.lock /tmp/requirements.lock.generated; then
+            echo "requirements.lock is stale. Regenerate it with the dependency-lock workflow and review the resulting diff." >&2
+            diff -u requirements.lock /tmp/requirements.lock.generated || true
+            exit 1
+          fi
       - name: Verify hash-enforced installation
         run: python -m pip install --require-hashes -r requirements.lock
