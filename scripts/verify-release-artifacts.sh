@@ -71,8 +71,20 @@ fi
 ) || { echo "SHA-256 verification failed." >&2; exit 1; }
 
 signer="$repo/.github/workflows/release-validation.yml"
+manifest_dir="$(cd -- "$(dirname -- "$checksums")" && pwd -P)"
 for artifact in "${files[@]}"; do
   [[ -f "$artifact" ]] || { echo "Artifact not found: $artifact" >&2; exit 1; }
+  artifact_dir="$(cd -- "$(dirname -- "$artifact")" && pwd -P)"
+  if [[ "$artifact_dir" != "$manifest_dir" ]]; then
+    echo "Artifact must be stored beside the checksum manifest: $artifact" >&2
+    exit 1
+  fi
+  artifact_name="$(basename -- "$artifact")"
+  manifest_entry="$(cd -- "$manifest_dir" && sha256sum -- "$artifact_name")"
+  if ! grep -Fqx -- "$manifest_entry" "$checksums"; then
+    echo "Artifact is not listed in the checksum manifest: $artifact_name" >&2
+    exit 1
+  fi
   echo "Verifying provenance: $artifact"
   gh attestation verify "$artifact" --repo "$repo" --signer-workflow "$signer"
 done
