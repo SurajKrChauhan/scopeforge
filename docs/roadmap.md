@@ -144,7 +144,7 @@ A feature is complete only after implementation, automated tests, and documentat
 
 ## Advanced security hardening
 - [x] Harden outbound destination classification against reserved and IPv6 transition ranges; share the policy across DNS resolution, reverse DNS and pinned HTTPS requests
-- [ ] Add deployment-level outbound egress restrictions and a verification checklist for host/container/cloud firewall rules
+- [x] Document a deployment-level outbound egress policy, required traffic inventory, deny boundary, enforcement architecture and host/container/cloud firewall verification checklist (deployment-specific rules must still be applied by the operator)
 - [ ] Complete a documented threat model covering trust boundaries, abuse cases and residual risks
 - [ ] Complete an authorized penetration test and remediate findings
 - [ ] Add deployment TLS configuration validation and security regression coverage
