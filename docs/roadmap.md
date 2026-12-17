@@ -214,4 +214,5 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Package source archives with commit-derived Git metadata and timestamp-free gzip compression.
 - [x] Add a byte-for-byte integration test proving repeated source packaging from the same commit is identical.
 - [x] Embed and verify the exact Git revision in the Docker image OCI metadata.
-- [ ] Pin the Docker base image by digest and lock transitive build dependencies before claiming byte-identical container image builds.
+- [x] Pin the official multi-platform Python 3.11 slim base image to its verified manifest-list SHA-256 digest.
+- [ ] Lock all direct and transitive Python build/runtime dependencies with hashes and verify installation from the lock before claiming byte-identical container image builds.
