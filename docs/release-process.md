@@ -24,6 +24,12 @@ The workflow also creates Sigstore-backed SLSA build provenance attestations for
 
 This workflow validates and stores a release candidate only. It does not publish a container image to a registry, create a GitHub Release, deploy production, or run a live external security assessment. Artifacts are requested to be retained by GitHub Actions for 30 days, subject to the repository's configured maximum retention policy. The run-and-attempt-qualified artifact name is `scopeforge-vX.Y.Z-run-RUN_ID-attempt-ATTEMPT-release-candidate`.
 
+
+## Python dependency hash locking
+
+The committed `requirements.lock` is the authoritative, fully resolved Python 3.11 dependency set. It pins direct and transitive package versions and records SHA-256 hashes. Docker builds and the Tests and Release workflows install it with `pip install --require-hashes -r requirements.lock`; the Security and Release workflows audit the same locked set. The release Python SBOM is also generated from this lock file. Keep `requirements.txt` as the human-maintained range-based input to the lock-generation workflow. When dependencies change, regenerate the lock with the pinned pip-tools workflow, review the diff, commit both input and lock, and verify the hash-enforced install and CI checks. Do not hand-edit lock hashes.
+
+
 ## Publishing
 
 After the release commit is merged and all required checks pass:
