@@ -34,18 +34,18 @@ ScopeForge is still a security-hardened development project, not a production-ce
 
 ## Operational controls still required
 
-- For multiple workers or replicas, configure shared API rate limiting with `SCOPEFORGE_RATE_LIMIT_REDIS_URL` and a unique `SCOPEFORGE_RATE_LIMIT_HASH_SECRET` (at least 32 random characters). Production requires a TLS-protected `rediss://` endpoint. The Redis-backed API limiter is atomic across workers; login/recovery throttles remain process-local and still require trusted-edge shared throttling. If Redis is unavailable, API requests fail closed with HTTP 503 rather than silently reverting to per-process limits.
+- For multiple workers or replicas, configure shared API rate limiting with SCOPEFORGE_RATE_LIMIT_REDIS_URL and a unique SCOPEFORGE_RATE_LIMIT_HASH_SECRET (at least 32 random characters). Production requires a TLS-protected rediss:// endpoint. The Redis-backed API limiter is atomic across workers; login/recovery throttles remain process-local and still require trusted-edge shared throttling. If Redis is unavailable, API requests fail closed with HTTP 503 rather than silently reverting to per-process limits.
 - Restrict outbound network access and continue SSRF/DNS-rebinding hardening before allowing untrusted users to submit URLs.
 - Pin and audit dependencies, scan container images, monitor security advisories, and rotate secrets on a documented schedule.
-- Configure the optional token-protected Prometheus endpoint only on a private monitoring network; store its separate scrape token as a deployment secret and configure Alertmanager notification credentials outside Git. Review the starter rules in `deploy/prometheus/alerts.yml`.
+- Configure the optional token-protected Prometheus endpoint only on a private monitoring network; store its separate scrape token as a deployment secret and configure Alertmanager notification credentials outside Git. Review the starter rules in deploy/prometheus/alerts.yml.
 - Establish deployment log retention/access controls, incident response, privacy disclosures, and data-retention policies. Metrics do not replace protected operational logs.
 - Run a threat model, penetration test, TLS configuration test, backup/restore test, and deployment-specific security review.
 
 ## Container runtime resource and privilege limits
 
-The supplied Compose service runs as the non-root `scopeforge` user from the image, uses a read-only root filesystem, drops all Linux capabilities, enables `no-new-privileges`, and mounts only the persistent data volume writable. The Compose profile also caps the process count at 128, memory at 512 MiB, CPU at 1.0 core, and open files at 1,024 soft / 2,048 hard. The temporary filesystem is capped at 64 MiB and mounted with `noexec`, `nosuid`, and `nodev`.
+The supplied Compose service runs as the non-root scopeforge user from the image, uses a read-only root filesystem, drops all Linux capabilities, enables no-new-privileges, and mounts only the persistent data volume writable. The Compose profile also caps the process count at 128, memory at 512 MiB, CPU at 1.0 core, and open files at 1,024 soft / 2,048 hard. The temporary filesystem is capped at 64 MiB and mounted with noexec, nosuid, and nodev.
 
-Treat these resource values as conservative starting limits, not universal sizing guarantees. Measure the authorized workload and adjust deliberately if legitimate provider concurrency or report generation requires more capacity. Keep a finite process, memory, CPU and file-descriptor ceiling; validate the final rendered configuration with `docker compose config` before deployment. These Compose settings apply to deployments using the supplied file and do not automatically harden separately orchestrated deployments.
+Treat these resource values as conservative starting limits, not universal sizing guarantees. Measure the authorized workload and adjust deliberately if legitimate provider concurrency or report generation requires more capacity. Keep a finite process, memory, CPU and file-descriptor ceiling; validate the final rendered configuration with docker compose config before deployment. These Compose settings apply to deployments using the supplied file and do not automatically harden separately orchestrated deployments.
 
 ## Smoke tests after deployment
 
@@ -58,14 +58,14 @@ Treat these resource values as conservative starting limits, not universal sizin
 7. Confirm proxy and application logs contain no passwords, tokens, request bodies, submitted targets, or client IP addresses unless a documented lawful operational need requires them.
 
 
-### Log handling and incident response
+## Log handling and incident response
 - Apply the retention and access policy in the operations guide (Deployment log retention and access policy); the supplied Compose rotation is size-based (10 MiB per file, three files), not a time-based retention guarantee.
 - Restrict centralized logs and dashboards to named operators on private networks, protect collector credentials as secrets, and test rotation/deletion of local and exported copies.
 - Use the incident-response runbook for provider, Redis, abuse, secret-exposure, availability and database-integrity incidents. Keep the shared API limiter fail-closed during Redis outages.
 - Do not collect or retain request bodies, submitted targets, credentials, cookies, authorization headers or raw provider errors in operational logs.
 
 
-### Outbound target validation
+## Outbound target validation
 - Public HTTPS fetches resolve hostnames once per connection attempt, reject the entire DNS answer set if any address is unsafe, and connect to the validated IP while preserving the original hostname for TLS SNI and certificate verification.
 - Redirects are not followed by the shared HTTPS transport. RDAP and web-inspection callers reject 3xx responses rather than making a second request to an unvalidated destination.
 - The outbound address policy rejects non-global, reserved, multicast and IPv4-mapped destinations, plus IPv6 NAT64, 6to4 and Teredo transition ranges. This prevents transition-address encodings from bypassing ordinary private-address checks.
@@ -96,16 +96,16 @@ Before use:
 - Replace the example hostname and install valid certificate/key files; never commit private keys.
 - Use a maintained Nginx release that supports the included HTTP/2 syntax.
 - Keep the application port private and reachable only from the trusted proxy.
-- Set `FORWARDED_ALLOW_IPS` to the actual proxy peer address seen by Uvicorn (the example assumes a host-local proxy).
+- Set FORWARDED_ALLOW_IPS to the actual proxy peer address seen by Uvicorn (the example assumes a host-local proxy).
 - Verify certificate chain, hostname, validity, renewal, and external TLS protocol/cipher posture with an authorized deployment check.
-- HSTS is enabled in the example. Use it only after HTTPS is fully operational for the hostname; do not add `includeSubDomains` or preload until every affected subdomain is HTTPS-ready.
+- HSTS is enabled in the example. Use it only after HTTPS is fully operational for the hostname; do not add includeSubDomains or preload until every affected subdomain is HTTPS-ready.
 
-The automated test checks that the reference file retains its baseline directives. It does not parse Nginx syntax, inspect a live certificate, prove the deployed proxy uses this file, or perform an external TLS scan. Run `nginx -t` after adapting the file and verify the actual staging deployment.
+The automated test checks that the reference file retains its baseline directives. It does not parse Nginx syntax, inspect a live certificate, prove the deployed proxy uses this file, or perform an external TLS scan. Run nginx -t after adapting the file and verify the actual staging deployment.
 
 
 ## Container image vulnerability scanning
 
-The `Container Image Vulnerability Scan` workflow builds the application image locally for pushes, pull requests, a weekly schedule, and manual runs. Trivy checks operating-system packages and installed application libraries, creates a SARIF report for GitHub code scanning, and fails the job when fixable HIGH or CRITICAL findings are present. Unfixed findings are reported according to scanner output but do not block this initial gate; review them and track remediation rather than treating them as safe.
+The Container Image Vulnerability Scan workflow builds the application image locally for pushes, pull requests, a weekly schedule, and manual runs. Trivy checks operating-system packages and installed application libraries, creates a SARIF report for GitHub code scanning, and fails the job when fixable HIGH or CRITICAL findings are present. Unfixed findings are reported according to scanner output but do not block this initial gate; review them and track remediation rather than treating them as safe.
 
 The scan uses a pinned GitHub Action and a pinned Trivy version. It does not publish the image, deploy it, or replace the Python dependency audit and release SBOM. Review findings in the repository's Security / code scanning area and rebuild after updating affected base images or dependencies.
 
@@ -113,3 +113,7 @@ The scan uses a pinned GitHub Action and a pinned Trivy version. It does not pub
 ## Container scan evidence and retention
 
 Each container scan attempts to retain the Trivy SARIF and JSON vulnerability reports, a CycloneDX SBOM generated from the exact locally built image, and metadata identifying the repository, commit and workflow run. The workflow uploads these as a uniquely named GitHub Actions artifact with a 30-day retention request, including when the later vulnerability gate fails, provided report files were produced. SARIF is also submitted to GitHub code scanning. Artifact retention is controlled by repository/org GitHub Actions retention policy and is not an immutable archive or a substitute for an approved long-term evidence store. Review and download artifacts from the exact workflow run when investigating a finding.
+
+## Container vulnerability triage
+
+See [container vulnerability triage](container-vulnerability-triage.md) for the reviewed scan snapshot, exact workflow evidence, pip removal action, and remaining Debian OS-package findings. The recorded counts are tied to a specific commit and must be refreshed after each rebuild.
