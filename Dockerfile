@@ -1,7 +1,9 @@
 FROM python:3.11-slim
 ARG SCOPEFORGE_VERSION=0.9.0
+ARG SCOPEFORGE_REVISION=unknown
 LABEL org.opencontainers.image.title="ScopeForge" \
       org.opencontainers.image.version="${SCOPEFORGE_VERSION}" \
+      org.opencontainers.image.revision="${SCOPEFORGE_REVISION}" \
       org.opencontainers.image.licenses="Apache-2.0" \
       org.opencontainers.image.source="https://github.com/SurajKrChauhan/scopeforge"
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
