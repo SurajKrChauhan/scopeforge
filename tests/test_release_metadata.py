@@ -42,6 +42,20 @@ def test_tagged_release_workflow_validates_version_notes_security_and_readiness(
     assert 'pytest -q' in workflow
     assert '/health/ready' in workflow
     assert 'docker image inspect' in workflow
+    assert '--tag "scopeforge:${GITHUB_REF_NAME}"' in workflow
+
+
+def test_tagged_release_workflow_generates_and_validates_full_container_sbom():
+    workflow = (ROOT / ".github" / "workflows" / "release-validation.yml").read_text(encoding="utf-8")
+    assert "uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c" in workflow
+    assert "image: scopeforge:${{ github.ref_name }}" in workflow
+    assert "format: cyclonedx-json" in workflow
+    assert "scopeforge-container-sbom.cyclonedx.json" in workflow
+    assert "upload-artifact: false" in workflow
+    assert "upload-release-assets: false" in workflow
+    assert 'sbom.get("bomFormat") != "CycloneDX"' in workflow
+    assert 'not sbom["components"]' in workflow
+    assert "dist/scopeforge-container-sbom.cyclonedx.json" in workflow
 
 
 def test_tagged_release_workflow_packages_artifacts_and_verifies_checksums():
@@ -49,6 +63,7 @@ def test_tagged_release_workflow_packages_artifacts_and_verifies_checksums():
     assert "git archive --format=tar.gz" in workflow
     assert "docker save" in workflow
     assert "cyclonedx-py requirements requirements.txt" in workflow
+    assert "scopeforge-container-sbom.cyclonedx.json" in workflow
     assert "SHA256SUMS" in workflow
     assert "sha256sum --check SHA256SUMS" in workflow
     assert "actions/upload-artifact@v7" in workflow
