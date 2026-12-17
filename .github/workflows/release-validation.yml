@@ -119,11 +119,7 @@ jobs:
           docker save "scopeforge:${version}" | gzip -n > "dist/scopeforge-${version}-image.tar.gz"
           python -m pip install --upgrade cyclonedx-bom
           cyclonedx-py requirements requirements.txt --output-file "dist/scopeforge-${version}-python-sbom.json" --output-format JSON
-          # Reject sensitive/local state paths if they ever become tracked source files.
-          if tar -tzf "dist/scopeforge-${version}-source.tar.gz" | grep -E '(^|/)(\.env($|\.)|.*\.(sqlite3?|db|pem|key|p12|pfx)$)'; then
-            echo "Release source archive contains a forbidden secret or local-state path." >&2
-            exit 1
-          fi
+          python scripts/validate-release-source.py "dist/scopeforge-${version}-source.tar.gz"
       
       - name: Generate full container image SBOM
         uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c
