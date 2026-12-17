@@ -1,4 +1,9 @@
 FROM python:3.11-slim
+ARG SCOPEFORGE_VERSION=0.9.0
+LABEL org.opencontainers.image.title="ScopeForge" \
+      org.opencontainers.image.version="${SCOPEFORGE_VERSION}" \
+      org.opencontainers.image.licenses="Apache-2.0" \
+      org.opencontainers.image.source="https://github.com/SurajKrChauhan/scopeforge"
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 RUN groupadd --system scopeforge && useradd --system --gid scopeforge --home-dir /app scopeforge && mkdir -p /app/data && chown scopeforge:scopeforge /app/data
