@@ -163,3 +163,10 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Run tests, JavaScript syntax checks, dependency audit, Compose validation and Docker image metadata checks on tagged releases
 - [x] Smoke-test container liveness and persistent-storage readiness before considering a tag validated
 - [ ] Publish a GitHub Release and deploy a validated tag only after operator approval and staging sign-off
+
+
+## Release packaging and artifact integrity
+- [x] Package tagged source and Docker image archives as CI artifacts without publishing them to a registry
+- [x] Generate a CycloneDX SBOM for Python requirements and verify SHA-256 checksums for all release candidate files
+- [x] Reject secret/local-state path patterns in the packaged source archive and retain candidate artifacts for 30 days
+- [ ] Publish artifacts with an approved GitHub Release after staging sign-off
