@@ -146,5 +146,6 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Harden outbound destination classification against reserved and IPv6 transition ranges; share the policy across DNS resolution, reverse DNS and pinned HTTPS requests
 - [x] Document a deployment-level outbound egress policy, required traffic inventory, deny boundary, enforcement architecture and host/container/cloud firewall verification checklist (deployment-specific rules must still be applied by the operator)
 - [x] Document trust boundaries, data assets, abuse cases, current mitigations and residual risks; link the threat model from deployment guidance
-- [ ] Complete an authorized penetration test and remediate findings
-- [ ] Add deployment TLS configuration validation and security regression coverage
+- [ ] Complete an authorized penetration test and remediate findings (requires a separately authorized staging assessment)
+- [ ] Add deployment TLS configuration validation
+- [x] Add security regression tests for account isolation, CSRF, outbound URL/redirect controls, response bounds and request limits; document the authorized staging assessment plan
