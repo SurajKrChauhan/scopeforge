@@ -42,3 +42,20 @@ The Dockerfile sets OCI title, version, license and source labels. When building
 
 - `docker build --build-arg SCOPEFORGE_VERSION=X.Y.Z -t scopeforge:X.Y.Z .`
 - `docker image inspect scopeforge:X.Y.Z --format '{{ index .Config.Labels "org.opencontainers.image.version" }}'`
+
+
+## Independent artifact verification
+
+Download the source archive, image archive, Python SBOM and `SHA256SUMS` from the same tagged workflow run. Keep the files together in one directory. Install and authenticate the GitHub CLI, then run:
+
+```bash
+bash scripts/verify-release-artifacts.sh \
+  scopeforge-X.Y.Z-source.tar.gz \
+  scopeforge-X.Y.Z-image.tar.gz \
+  scopeforge-X.Y.Z-python-sbom.json \
+  SHA256SUMS
+```
+
+The script verifies the complete checksum manifest before checking each supplied file's GitHub attestation. It restricts the expected signer to `SurajKrChauhan/scopeforge/.github/workflows/release-validation.yml`. Use `--repo OWNER/REPO` for a fork or a renamed repository, but only when that repository's release workflow is the trusted publisher. A checksum match alone does not establish publisher identity; the attestation check is required.
+
+The script is a consumer-side helper and does not download files, authenticate the GitHub CLI, or establish that a release is safe to deploy. Do not run or deploy an artifact solely because these checks pass. Independent verification against a real downloaded tagged-release artifact remains pending until an operator-approved tag has completed the release workflow.
