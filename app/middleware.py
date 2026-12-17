@@ -154,17 +154,25 @@ class RateLimitAuditMiddleware:
         configured_url = redis_url if redis_url is not None else os.environ.get("SCOPEFORGE_RATE_LIMIT_REDIS_URL", "").strip()
         self._hash_secret = hash_secret if hash_secret is not None else os.environ.get("SCOPEFORGE_RATE_LIMIT_HASH_SECRET", "")
         self._redis_client = redis_client
+        self._redis_init_error = False
         if configured_url and self._redis_client is None:
-            from redis.asyncio import Redis
-            self._redis_client = Redis.from_url(
-                configured_url,
-                decode_responses=False,
-                socket_connect_timeout=2,
-                socket_timeout=2,
-                health_check_interval=30,
-            )
+            try:
+                from redis.asyncio import Redis
+                self._redis_client = Redis.from_url(
+                    configured_url,
+                    decode_responses=False,
+                    socket_connect_timeout=2,
+                    socket_timeout=2,
+                    health_check_interval=30,
+                )
+            except Exception:
+                # Do not expose a possibly credential-bearing URL in startup
+                # diagnostics; requests will fail closed if validation is bypassed.
+                self._redis_init_error = True
 
     async def _allowed(self, client_key: str, now: float, request_id: str | None = None) -> tuple[bool, int]:
+        if self._redis_init_error:
+            raise RuntimeError("Shared rate-limit backend could not be initialized.")
         if self._redis_client is not None:
             import hashlib
             import hmac
