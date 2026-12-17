@@ -59,3 +59,6 @@ bash scripts/verify-release-artifacts.sh \
 The script verifies the complete checksum manifest before checking each supplied file's GitHub attestation. It restricts the expected signer to `SurajKrChauhan/scopeforge/.github/workflows/release-validation.yml`. Use `--repo OWNER/REPO` for a fork or a renamed repository, but only when that repository's release workflow is the trusted publisher. A checksum match alone does not establish publisher identity; the attestation check is required.
 
 The script is a consumer-side helper and does not download files, authenticate the GitHub CLI, or establish that a release is safe to deploy. Do not run or deploy an artifact solely because these checks pass. Independent verification against a real downloaded tagged-release artifact remains pending until an operator-approved tag has completed the release workflow.
+
+
+The consumer helper is covered by local integration tests using a temporary artifact and a stub GitHub CLI. These tests verify that a valid checksum reaches the attestation command with the expected signer identity, and that a modified artifact is rejected before any attestation command can run. They do not simulate GitHub's cryptographic verification service; that remains the purpose of the tagged-release workflow and an independent consumer run.
