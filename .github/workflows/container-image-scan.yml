@@ -73,10 +73,10 @@ jobs:
               if data.get('bomFormat') != 'CycloneDX' or not data.get('components'):
                   raise SystemExit('Container SBOM is missing CycloneDX components')
           Path('scan-metadata.txt').write_text(
-              f"repository={os.environ.get('GITHUB_REPOSITORY', '')}\\n"
-              f"commit={os.environ.get('GITHUB_SHA', '')}\\n"
-              f"run_id={os.environ.get('GITHUB_RUN_ID', '')}\\n"
-              'scanner=Trivy v0.69.3\\n', encoding='utf-8')
+              f"repository={os.environ.get('GITHUB_REPOSITORY', '')}\n"
+              f"commit={os.environ.get('GITHUB_SHA', '')}\n"
+              f"run_id={os.environ.get('GITHUB_RUN_ID', '')}\n"
+              'scanner=Trivy v0.69.3\n', encoding='utf-8')
           PY
 
       - name: Upload scan reports and image SBOM
