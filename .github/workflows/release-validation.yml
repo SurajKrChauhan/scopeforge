@@ -76,13 +76,14 @@ jobs:
         shell: bash
         run: |
           version="${GITHUB_REF_NAME#v}"
-          docker build --build-arg "SCOPEFORGE_VERSION=$version" --tag "scopeforge:$version" --tag "scopeforge:${GITHUB_REF_NAME}" .
+          docker build --build-arg "SCOPEFORGE_VERSION=$version" --build-arg "SCOPEFORGE_REVISION=$GITHUB_SHA" --tag "scopeforge:$version" --tag "scopeforge:${GITHUB_REF_NAME}" .
 
       - name: Verify image metadata
         shell: bash
         run: |
           version="${GITHUB_REF_NAME#v}"
           docker image inspect "scopeforge:$version" --format '{{ index .Config.Labels "org.opencontainers.image.version" }}' | grep -Fx "$version"
+          docker image inspect "scopeforge:$version" --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' | grep -Fx "$GITHUB_SHA"
 
       - name: Smoke-test container liveness and readiness
         shell: bash
@@ -115,7 +116,7 @@ jobs:
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
           mkdir -p dist
-          git archive --format=tar.gz --prefix="scopeforge-${version}/" --output="dist/scopeforge-${version}-source.tar.gz" HEAD
+          bash scripts/package-release-source.sh "$version" "dist/scopeforge-${version}-source.tar.gz"
           docker save "scopeforge:${version}" | gzip -n > "dist/scopeforge-${version}-image.tar.gz"
           python -m pip install --upgrade cyclonedx-bom
           cyclonedx-py requirements requirements.txt --output-file "dist/scopeforge-${version}-python-sbom.json" --output-format JSON
