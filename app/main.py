@@ -21,7 +21,37 @@ from app import database
 from app.login_security import LoginAttemptLimiter
 from app.email_delivery import EmailDeliveryError, send_password_reset_email, send_email_verification
 
-app=FastAPI(title="ScopeForge API",description="Ethical OSINT and reconnaissance toolkit API.",version="0.9.0")
+API_TAGS = [
+    {"name": "System", "description": "Public health and service-readiness information."},
+    {"name": "Account", "description": "Registration, sign-in, profile, password and session management. Cookie-authenticated unsafe requests require CSRF protection."},
+    {"name": "Account Verification", "description": "One-time email-verification request and confirmation flows."},
+    {"name": "Account Recovery", "description": "Password-reset requests and one-time reset confirmation. Requests intentionally avoid account enumeration."},
+    {"name": "Account Privacy", "description": "Export account metadata or permanently delete the authenticated account."},
+    {"name": "Provider Operations", "description": "Authenticated, read-only provider health and cache metrics; no secrets are returned."},
+    {"name": "IP Intelligence", "description": "Public IP intelligence. Private, reserved and otherwise non-global addresses are rejected."},
+    {"name": "Domain Intelligence", "description": "DNS records and public domain-registration information."},
+    {"name": "Network Intelligence", "description": "Reverse DNS, passive DNS-resolver comparison and certificate-transparency observations."},
+    {"name": "TLS Security", "description": "Read-only TLS certificate inspection and point-in-time expiry information."},
+    {"name": "Web Inspection", "description": "Constrained public HTTPS inspection. Private destinations and redirects are rejected."},
+    {"name": "Local Analysis", "description": "Local password-strength and uploaded-file metadata analysis; uploaded contents are not persisted."},
+    {"name": "Email Analysis", "description": "Offline parsing of supplied email headers; do not submit sensitive message contents to an untrusted server."},
+    {"name": "Email Domain Security", "description": "Passive DNS posture checks for SPF, DMARC, MX, CAA and an optional DKIM selector."},
+    {"name": "Security Reports", "description": "Combined read-only domain posture report with partial-result handling."},
+]
+app = FastAPI(
+    title="ScopeForge API",
+    description=(
+        "Ethical OSINT and reconnaissance toolkit API for public, consent-based data. "
+        "Tool routes require an account session unless the optional operator bearer token "
+        "is configured. Cookie-authenticated state-changing requests require the session "
+        "CSRF token and a same-origin Origin header. API responses include X-Request-ID; "
+        "the default API rate limit is 60 requests per client per minute."
+    ),
+    version="0.9.0",
+    openapi_tags=API_TAGS,
+    contact={"name": "ScopeForge maintainers", "url": "https://github.com/SurajKrChauhan/scopeforge"},
+    license_info={"name": "Apache-2.0", "url": "https://www.apache.org/licenses/LICENSE-2.0"},
+)
 login_limiter = LoginAttemptLimiter(attempts=5, window_seconds=900)
 password_reset_limiter = LoginAttemptLimiter(attempts=3, window_seconds=900)
 email_verification_limiter = LoginAttemptLimiter(attempts=3, window_seconds=900)
