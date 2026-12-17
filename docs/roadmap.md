@@ -200,3 +200,11 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Validate source archives for unsafe paths, links, sensitive filenames and PEM private-key material before checksumming.
 - [x] Reject symlinked consumer artifacts/manifests and checksum entries containing paths or duplicates.
 - [x] Add regression coverage and document the remaining limits of targeted secret-pattern checks.
+
+
+### Release artifact retention and consumer download hardening
+- [x] Give each release candidate artifact a tag, workflow run ID and run-attempt-qualified name.
+- [x] Keep an explicit 30-day retention request, fail on missing files and exclude hidden files from the upload.
+- [x] Document exact-run download commands and verify the checksum manifest separately from its payload files.
+- [x] Add regression tests for upload naming, retention and consumer download instructions.
+- [ ] Independently download and verify artifacts from an operator-approved successful tagged release.
