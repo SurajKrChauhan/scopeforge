@@ -20,6 +20,7 @@ from app.middleware import RateLimitAuditMiddleware, ApiTokenMiddleware, Securit
 from app import database
 from app.login_security import LoginAttemptLimiter
 from app.email_delivery import EmailDeliveryError, send_password_reset_email, send_email_verification
+from app.version import __version__
 
 API_TAGS = [
     {"name": "System", "description": "Public health and service-readiness information."},
@@ -47,7 +48,7 @@ app = FastAPI(
         "CSRF token and a same-origin Origin header. API responses include X-Request-ID; "
         "the default API rate limit is 60 requests per client per minute."
     ),
-    version="0.9.0",
+    version=__version__,
     openapi_tags=API_TAGS,
     contact={"name": "ScopeForge maintainers", "url": "https://github.com/SurajKrChauhan/scopeforge"},
     license_info={"name": "Apache-2.0", "url": "https://www.apache.org/licenses/LICENSE-2.0"},
