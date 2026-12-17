@@ -106,3 +106,9 @@ A feature is complete only after implementation, automated tests, and documentat
 ## Session lifecycle hardening
 - [x] Cap active sessions per account and prune long-expired/revoked session records on issuance
 - [x] Add regression tests for session limits and retention cleanup
+
+
+## Recovery-token lifecycle hardening
+- [x] Prune expired and long-consumed password-reset/email-verification token records during token issuance
+- [x] Keep a 30-day operational retention window and preserve recent records
+- [x] Add automated regression coverage for both token tables
