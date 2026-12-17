@@ -106,7 +106,7 @@ def test_consumer_verification_script_accepts_valid_hashes_and_calls_expected_si
     gh = fake_bin / "gh"
     record = tmp_path / "gh-args.txt"
     gh.write_text(
-        "#!/usr/bin/env bash\\nprintf '%s\\\\n' \"$*\" >> \"$GH_ARGS_FILE\"\\n",
+        "#!/bin/sh\necho gh \"$*\" >> \"$GH_ARGS_FILE\"\n",
         encoding="utf-8",
     )
     gh.chmod(0o755)
@@ -139,7 +139,7 @@ def test_consumer_verification_script_rejects_tampered_artifact_before_attestati
     fake_bin = tmp_path / "bin"
     fake_bin.mkdir()
     gh = fake_bin / "gh"
-    gh.write_text("#!/usr/bin/env bash\\nexit 99\\n", encoding="utf-8")
+    gh.write_text("#!/bin/sh\nexit 99\n", encoding="utf-8")
     gh.chmod(0o755)
     env = os.environ.copy()
     env["PATH"] = f"{fake_bin}{os.pathsep}{env.get('PATH', '')}"
