@@ -31,6 +31,31 @@ def validate_hostname(value: str) -> str:
     return host
 
 
+def is_public_unicast_address(address: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    """Return whether an address is safe for public outbound connections.
+
+    In addition to Python's global-unicast classification, reject reserved
+    ranges and IPv6 transition prefixes that can encode non-public IPv4 targets.
+    """
+    if (
+        not address.is_global
+        or address.is_multicast
+        or address.is_reserved
+        or getattr(address, "ipv4_mapped", None) is not None
+    ):
+        return False
+    if isinstance(address, ipaddress.IPv6Address):
+        transition_ranges = (
+            ipaddress.ip_network("64:ff9b::/96"),   # Well-known NAT64
+            ipaddress.ip_network("64:ff9b:1::/48"), # Local-use NAT64
+            ipaddress.ip_network("2002::/16"),      # 6to4
+            ipaddress.ip_network("2001::/32"),      # Teredo
+        )
+        if any(address in network for network in transition_ranges):
+            return False
+    return True
+
+
 def resolve_public_addresses(host: str, port: int = 443) -> list[str]:
     """Resolve once and reject the entire hostname if any answer is non-public."""
     try:
@@ -45,9 +70,7 @@ def resolve_public_addresses(host: str, port: int = 443) -> list[str]:
             address = ipaddress.ip_address(value)
         except ValueError as exc:
             raise InvalidTarget("The hostname returned an invalid IP address.") from exc
-        # is_global rejects loopback, private, link-local, multicast, reserved,
-        # unspecified and IPv4-mapped non-global destinations.
-        if address.is_multicast or not address.is_global or getattr(address, "ipv4_mapped", None) is not None:
+        if not is_public_unicast_address(address):
             raise InvalidTarget("Targets resolving to private or non-global IP addresses are not allowed.")
     return addresses
 
@@ -76,7 +99,7 @@ def reverse_dns(value: str) -> dict[str, Any]:
         address = ipaddress.ip_address(value.strip())
     except ValueError as exc:
         raise InvalidTarget("Enter a valid IPv4 or IPv6 address.") from exc
-    if not address.is_global:
+    if not is_public_unicast_address(address):
         raise InvalidTarget("Only globally routable public IP addresses are allowed.")
     try:
         name, aliases, _ = socket.gethostbyaddr(str(address))
