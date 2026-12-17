@@ -41,6 +41,12 @@ ScopeForge is still a security-hardened development project, not a production-ce
 - Establish deployment log retention/access controls, incident response, privacy disclosures, and data-retention policies. Metrics do not replace protected operational logs.
 - Run a threat model, penetration test, TLS configuration test, backup/restore test, and deployment-specific security review.
 
+## Container runtime resource and privilege limits
+
+The supplied Compose service runs as the non-root `scopeforge` user from the image, uses a read-only root filesystem, drops all Linux capabilities, enables `no-new-privileges`, and mounts only the persistent data volume writable. The Compose profile also caps the process count at 128, memory at 512 MiB, CPU at 1.0 core, and open files at 1,024 soft / 2,048 hard. The temporary filesystem is capped at 64 MiB and mounted with `noexec`, `nosuid`, and `nodev`.
+
+Treat these resource values as conservative starting limits, not universal sizing guarantees. Measure the authorized workload and adjust deliberately if legitimate provider concurrency or report generation requires more capacity. Keep a finite process, memory, CPU and file-descriptor ceiling; validate the final rendered configuration with `docker compose config` before deployment. These Compose settings apply to deployments using the supplied file and do not automatically harden separately orchestrated deployments.
+
 ## Smoke tests after deployment
 
 1. HTTP requests redirect to HTTPS; direct access to the application port from the public internet fails.
