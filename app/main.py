@@ -117,8 +117,19 @@ def _session_token(request: Request, authorization: str | None = None) -> str:
     return cookie_token or _bearer_token(authorization)
 
 
+def _session_cookie_secure(request: Request) -> bool:
+    """Set Secure for HTTPS requests and HTTPS public deployments."""
+    public_url = os.environ.get("SCOPEFORGE_PUBLIC_URL", "").strip()
+    try:
+        public_https = urlsplit(public_url).scheme.lower() == "https"
+    except ValueError:
+        public_https = False
+    force_secure = os.environ.get("SCOPEFORGE_COOKIE_SECURE", "").strip().lower() in {"1", "true", "yes", "on"}
+    return request.url.scheme.lower() == "https" or public_https or force_secure
+
+
 def _set_account_session_cookies(response: Response, request: Request, session: dict) -> None:
-    secure = request.url.scheme == "https"
+    secure = _session_cookie_secure(request)
     max_age = int(session.get("expires_in", 7 * 86400))
     response.set_cookie(
         "scopeforge_session", session["access_token"], max_age=max_age,
@@ -131,7 +142,7 @@ def _set_account_session_cookies(response: Response, request: Request, session: 
 
 
 def _clear_account_session_cookies(response: Response, request: Request) -> None:
-    secure = request.url.scheme == "https"
+    secure = _session_cookie_secure(request)
     response.delete_cookie("scopeforge_session", path="/", secure=secure, httponly=True, samesite="strict")
     response.delete_cookie("scopeforge_csrf", path="/", secure=secure, httponly=False, samesite="strict")
 
