@@ -40,6 +40,7 @@ tools.dnsprop={title:"DNS Propagation Check",label:"Domain name",placeholder:"ex
 tools.subdomains={title:"Passive Subdomain Discovery",label:"Domain you own or are authorized to assess",placeholder:"example.com",run:v=>apiFetch("/api/v1/network/subdomains/"+encodeURIComponent(v))};
 tools.certexpiry={title:"TLS Certificate Expiry",label:"Public hostname",placeholder:"example.com",run:v=>apiFetch("/api/v1/network/certificate-expiry/"+encodeURIComponent(v))};
 let active="";
+let lastToolTrigger=null;
 const historyList=$("#history-list");
 const sessionsPanel = document.querySelector("#sessions-panel");
 const sessionsList = document.querySelector("#sessions-list");
@@ -161,9 +162,11 @@ function addReportDownloads(data) {
  box.append(json,csv); result.append(box);
 }
 
-document.querySelectorAll("[data-tool]").forEach(b=>b.addEventListener("click",()=>openTool(b.dataset.tool)));
-function openTool(key){active=key;const t=tools[key];$("#tool-title").textContent=t.title;fields.replaceChildren();const label=document.createElement("label");label.htmlFor="tool-input";label.textContent=t.label;fields.append(label);let input=document.createElement(t.type==="textarea"?"textarea":"input");input.id="tool-input";input.required=true;if(t.type==="file"){input.type="file";input.accept="*/*";}else{input.placeholder=t.placeholder;if(t.type==="password")input.type="password";else if(t.type!=="textarea")input.type="text";input.autocomplete="off";if(t.type==="emailsec")input.setAttribute("aria-describedby","emailsec-help");}fields.append(input);if(t.type==="emailsec"){const hint=document.createElement("small");hint.id="emailsec-help";hint.className="field-hint";hint.textContent="Optional: add |selector after the domain to check one DKIM selector (example.com|default).";fields.append(hint);}result.replaceChildren();workspace.hidden=false;workspace.scrollIntoView({behavior:"smooth",block:"start"});input.focus()}
-$("#close-tool").addEventListener("click",()=>workspace.hidden=true);
+document.querySelectorAll("[data-tool]").forEach(b=>b.addEventListener("click",()=>openTool(b.dataset.tool,b)));
+function openTool(key,trigger=null){active=key;lastToolTrigger=trigger||document.activeElement;const t=tools[key];$("#tool-title").textContent=t.title;fields.replaceChildren();const label=document.createElement("label");label.htmlFor="tool-input";label.textContent=t.label;fields.append(label);let input=document.createElement(t.type==="textarea"?"textarea":"input");input.id="tool-input";input.required=true;if(t.type==="file"){input.type="file";input.accept="*/*";}else{input.placeholder=t.placeholder;if(t.type==="password")input.type="password";else if(t.type!=="textarea")input.type="text";input.autocomplete="off";if(t.type==="emailsec")input.setAttribute("aria-describedby","emailsec-help");}fields.append(input);if(t.type==="emailsec"){const hint=document.createElement("small");hint.id="emailsec-help";hint.className="field-hint";hint.textContent="Optional: add |selector after the domain to check one DKIM selector (example.com|default).";fields.append(hint);}result.replaceChildren();workspace.hidden=false;workspace.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});input.focus({preventScroll:true})}
+function closeTool(){workspace.hidden=true;if(lastToolTrigger&&typeof lastToolTrigger.focus==="function")lastToolTrigger.focus({preventScroll:true});}
+$("#close-tool").addEventListener("click",closeTool);
+document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!workspace.hidden)closeTool();});
 form.addEventListener("submit",async e=>{e.preventDefault();const input=$("#tool-input");const value=tools[active].type==="file"?input.files[0]:input.value.trim();if(!value)return;result.textContent="Running…";try{const response=await tools[active].run(value),data=await response.json();if(!response.ok)throw new Error(data.detail||"Request failed");result.replaceChildren();const pre=document.createElement("pre");pre.textContent=JSON.stringify(data,null,2);result.append(pre);addReportDownloads(data);loadHistory()}catch(err){result.replaceChildren();const p=document.createElement("p");p.className="error";p.textContent=err.message;result.append(p);loadHistory()}});
 
 tools.domainreport={title:"Combined Domain Security Report",label:"Domain name",placeholder:"example.com",run:v=>apiFetch("/api/v1/report/domain/"+encodeURIComponent(v))};
