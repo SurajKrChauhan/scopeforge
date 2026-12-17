@@ -274,3 +274,7 @@ To permanently delete an account, use `DELETE /api/v1/auth/account` with `curren
 ## Automated security checks
 
 GitHub Actions runs a separate security workflow on pushes and pull requests to `main`, with a weekly scheduled audit and a manual trigger. It checks the resolved Python dependency set in `requirements.txt` with `pip-audit` and runs GitHub CodeQL analysis for Python and JavaScript/TypeScript. A dependency advisory or code-scanning finding should be reviewed and remediated before release; scan results complement, but do not replace, the test suite and deployment security review. See [the security workflow](.github/workflows/security.yml).
+
+## Automated dependency updates
+
+Dependabot checks Python dependencies weekly and GitHub Actions references weekly. Minor and patch updates are grouped; major updates remain separate for careful review. Dependency pull requests are proposals and should be merged only after reviewing the changes and confirming the normal test and security workflows pass. See [the dependency update guide](docs/dependency-updates.md) and [Dependabot configuration](.github/dependabot.yml).
