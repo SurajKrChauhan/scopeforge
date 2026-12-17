@@ -26,6 +26,7 @@ def test_docker_image_uses_non_root_user_and_healthcheck():
     assert "HEALTHCHECK" in dockerfile
     assert "127.0.0.1:8000/health" in dockerfile
 
+
 def test_container_image_vulnerability_workflow_builds_scans_and_gates_findings():
     workflow = (ROOT / ".github" / "workflows" / "container-image-scan.yml").read_text(encoding="utf-8")
     assert "pull_request:" in workflow
@@ -49,6 +50,14 @@ def test_dockerfile_applies_os_security_updates_before_app_installation():
     assert "apt-get update && apt-get upgrade -y" in dockerfile
     assert "apt-get clean && rm -rf /var/lib/apt/lists/*" in dockerfile
     assert "python -m pip install --no-cache-dir --require-hashes -r requirements.lock" in dockerfile
+
+
+def test_dockerfile_removes_build_only_pip_installer_after_locked_install():
+    dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+    install = dockerfile.index("python -m pip install --no-cache-dir --require-hashes -r requirements.lock")
+    removal = dockerfile.index("python -m pip uninstall -y pip")
+    app_copy = dockerfile.index("COPY app ./app")
+    assert install < removal < app_copy
 
 
 def test_container_image_scan_retains_vulnerability_reports_and_sbom():
