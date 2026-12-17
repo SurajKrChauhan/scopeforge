@@ -27,3 +27,15 @@ def test_release_process_requires_tagged_release_and_deployment_smoke_checks():
     assert "GitHub Release" in process
     assert "/health/ready" in process
     assert "Do not publish a release" in process
+
+
+def test_tagged_release_workflow_validates_version_notes_security_and_readiness():
+    workflow = (ROOT / ".github" / "workflows" / "release-validation.yml").read_text(encoding="utf-8")
+    assert 'tags:' in workflow
+    assert 'vMAJOR.MINOR.PATCH' in workflow
+    assert 'from app.version import __version__' in workflow
+    assert 'CHANGELOG.md must contain' in workflow
+    assert 'pip-audit --requirement requirements.txt' in workflow
+    assert 'pytest -q' in workflow
+    assert '/health/ready' in workflow
+    assert 'docker image inspect' in workflow
