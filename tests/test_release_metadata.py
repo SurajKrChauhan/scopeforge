@@ -457,3 +457,33 @@ def test_release_consumer_docs_download_exact_run_artifact_and_verify_manifest_s
     assert "--checksums release-artifacts/SHA256SUMS" in process
     assert "gh attestation verify release-artifacts/SHA256SUMS" in process
     assert "not as a payload file" in process
+
+
+def test_release_source_packaging_is_byte_reproducible_for_same_commit(tmp_path):
+    if not shutil.which("bash") or not shutil.which("git") or not shutil.which("gzip"):
+        import pytest
+        pytest.skip("bash, git and gzip are required for this integration test")
+    repo = tmp_path / "source"
+    repo.mkdir()
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    subprocess.run(["git", "-C", str(repo), "config", "user.name", "ScopeForge Test"], check=True)
+    subprocess.run(["git", "-C", str(repo), "config", "user.email", "scopeforge-test@example.invalid"], check=True)
+    (repo / "tracked.txt").write_text("stable source content\\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(repo), "add", "tracked.txt"], check=True)
+    fixed_env = os.environ.copy()
+    fixed_env.update({"GIT_AUTHOR_DATE": "2024-01-01T00:00:00Z", "GIT_COMMITTER_DATE": "2024-01-01T00:00:00Z"})
+    subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", "fixture"], check=True, env=fixed_env)
+    script = ROOT / "scripts" / "package-release-source.sh"
+    archives = [tmp_path / "first.tar.gz", tmp_path / "second.tar.gz"]
+    for destination in archives:
+        subprocess.run(["bash", str(script), "1.2.3", str(destination)], cwd=repo, check=True, capture_output=True, text=True)
+    assert archives[0].read_bytes() == archives[1].read_bytes()
+
+
+def test_release_workflow_records_source_revision_in_image_metadata():
+    workflow = (ROOT / ".github" / "workflows" / "release-validation.yml").read_text(encoding="utf-8")
+    dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+    assert '--build-arg "SCOPEFORGE_REVISION=$GITHUB_SHA"' in workflow
+    assert 'org.opencontainers.image.revision="${SCOPEFORGE_REVISION}"' in dockerfile
+    assert 'org.opencontainers.image.revision' in workflow
+    assert 'bash scripts/package-release-source.sh' in workflow
