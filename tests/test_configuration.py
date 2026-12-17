@@ -159,3 +159,17 @@ def test_hash_secret_is_rejected_without_shared_redis_url():
         "SCOPEFORGE_RATE_LIMIT_HASH_SECRET": "aB3dE5fG7hJ9kL2mN4pQ6rS8tU0vW1xY",
     })
     assert any("requires SCOPEFORGE_RATE_LIMIT_REDIS_URL" in error for error in errors)
+
+
+def test_metrics_scrape_token_must_be_strong_when_enabled():
+    errors, _ = validate_configuration({
+        "SCOPEFORGE_METRICS_TOKEN": "short",
+    })
+    assert any("SCOPEFORGE_METRICS_TOKEN" in error for error in errors)
+
+
+def test_metrics_scrape_token_accepts_long_random_secret():
+    errors, _ = validate_configuration({
+        "SCOPEFORGE_METRICS_TOKEN": "aB3dE5fG7hJ9kL2mN4pQ6rS8tU0vW1xY",
+    })
+    assert errors == []
