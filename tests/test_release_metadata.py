@@ -282,7 +282,7 @@ def test_release_consumer_instructions_include_container_sbom():
 
 def test_all_github_workflow_actions_are_pinned_to_full_commit_shas():
     workflows = ROOT / ".github" / "workflows"
-    action_pattern = re.compile(r"^\\s*uses:\\s*([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)@([^\\s#]+)", re.MULTILINE)
+    action_pattern = re.compile(r"^\s*uses:\s*([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)@([^\s#]+)", re.MULTILINE)
     references = []
     for workflow in sorted(workflows.glob("*.yml")):
         content = workflow.read_text(encoding="utf-8")
