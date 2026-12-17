@@ -457,3 +457,43 @@ def consume_email_verification(token: str) -> bool:
             (now, row["user_id"]),
         )
     return True
+
+
+def export_account_data(user_id: int) -> dict | None:
+    """Return only user-controlled profile fields and privacy-safe activity metadata."""
+    with connect() as db:
+        user = db.execute(
+            "SELECT username,email,created_at,email_verified FROM users WHERE id = ?",
+            (user_id,),
+        ).fetchone()
+        if not user:
+            return None
+        activity = db.execute(
+            """SELECT tool,status,created_at FROM activity_history
+               WHERE user_id = ? ORDER BY created_at DESC,id DESC LIMIT 1000""",
+            (user_id,),
+        ).fetchall()
+    return {
+        "account": {
+            "username": user["username"],
+            "email": user["email"],
+            "created_at": user["created_at"],
+            "email_verified": bool(user["email_verified"]),
+        },
+        "activity_history": [dict(row) for row in activity],
+    }
+
+
+def delete_account(user_id: int, current_password: str) -> bool:
+    """Permanently delete one account and its dependent rows after password confirmation."""
+    if not isinstance(current_password, str) or not current_password or len(current_password) > 256:
+        return False
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        user = db.execute(
+            "SELECT password_hash FROM users WHERE id = ?", (user_id,)
+        ).fetchone()
+        if not user or not _verify_password(current_password, user["password_hash"]):
+            return False
+        cursor = db.execute("DELETE FROM users WHERE id = ?", (user_id,))
+        return cursor.rowcount == 1
