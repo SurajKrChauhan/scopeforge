@@ -182,3 +182,9 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Reject artifact paths outside the checksum-manifest directory before provenance verification
 - [x] Verify GitHub CLI attestation failures propagate as non-zero helper failures without a success message
 - [x] Add integration tests for both failure paths using temporary files and a stub CLI
+
+
+## Complete container software inventory
+- [x] Generate a CycloneDX SBOM from the exact built container image using a pinned Anchore SBOM action release
+- [x] Validate the container SBOM format and require a non-empty package component list
+- [x] Include the container SBOM in checksums, signed provenance verification and release-candidate artifacts
