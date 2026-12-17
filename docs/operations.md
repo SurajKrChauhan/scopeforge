@@ -78,3 +78,49 @@ Mount the alert file at the path configured by \`rule_files\`, mount the scrape 
 The metrics include request counts by bounded HTTP method/status class, request-duration histograms, rate-limit rejections/backend errors, and provider/cache counters and health states. Provider metrics are per application process and reflect that instance's existing provider dashboard snapshot; Prometheus aggregates across scraped instances. No request paths, client IPs, lookup targets, request bodies, credentials, or raw provider errors are exported. Metrics are operational signals, not a replacement for access-controlled application logs or incident-response procedures.
 
 If metrics are not configured, the endpoint stays disabled and the application continues to work normally. Keep scrape traffic private and use a separate token from the operator API token.
+
+
+## Deployment log retention and access policy
+
+ScopeForge writes privacy-safe request audit events to the standard application logger (stdout/stderr in the supplied container deployment). The Compose configuration uses Docker's json-file rotation with max-size 10m and max-file 3; this bounds each container's local log files to approximately 30 MiB, but it is a size limit, not a guaranteed time-based retention period. Host journald, reverse-proxy, orchestrator and centralized logging retention are separate controls and must be configured by the operator.
+
+Recommended starting policy (adjust to operational need, legal obligations and available storage; these are recommendations, not compliance guarantees):
+
+| Log location | Suggested retention | Controls |
+| --- | --- | --- |
+| Container-local stdout/stderr | Keep the existing 10 MiB × 3 rotation | Host administrators only; protect Docker socket and host access |
+| Centralized operational logs | 30 days searchable, then delete | Private network, TLS in transit, encryption at rest, named operator roles |
+| Security/incident case records | Up to 90 days when a documented investigation requires it | Restricted incident responders; record access; delete when the case and retention need end |
+| Backups/archives containing logs | Same or shorter than the source policy | Encrypted, access-controlled, lifecycle deletion enabled |
+
+Do not increase retention by default. Avoid collecting IP addresses, URL paths, query strings, submitted targets, request bodies, cookies, authorization headers, passwords, reset links, SMTP credentials or raw provider errors. If a reverse proxy or hosting platform records client IPs or full URLs by default, disable those fields or apply an explicit, documented lawful operational need and shorter access-controlled retention. Never copy production secrets or full user payloads into incident tickets.
+
+Access controls:
+- Send logs to stdout/stderr and use the hosting platform's supported collector; do not add a public log-download endpoint.
+- Limit log-reader access to named operators who need it. Separate application deployment, log-reading and monitoring administration where the platform supports roles.
+- Require MFA for hosting, source-control and log-platform operator accounts; review access at least quarterly and promptly remove departed operators.
+- Restrict log APIs and dashboards to a private network or VPN; use TLS and platform-managed secret storage for collector credentials.
+- Record administrative access to the log platform where supported. Do not share raw logs in public issues or chat; share a request ID and a redacted excerpt instead.
+- Test rotation and deletion periodically, including centralized copies and exported archives.
+
+## Incident-response runbook
+
+Use this sequence for operational or security incidents. Assign one incident lead, keep a timestamped record of decisions, and communicate only through approved private channels.
+
+1. **Triage and scope:** record when the issue began, affected deployment/versions, symptoms, alert names and request IDs. Classify availability, security/privacy or data-integrity impact. Do not put credentials, raw lookup targets or personal data in the incident record.
+2. **Contain safely:** restrict ingress or disable the affected integration if needed. For suspected credential exposure, revoke/rotate the affected credential at its issuer and update deployment secrets; never paste the old or new value into logs or tickets. Preserve only the minimum redacted evidence needed.
+3. **Diagnose:** correlate request IDs with privacy-safe audit events; inspect health/readiness, Prometheus metrics, provider status and infrastructure logs separately. Treat provider error text and user-submitted data as untrusted and potentially sensitive.
+4. **Recover:** restore service from a known-good image/configuration. For suspected database corruption, stop the application, preserve the current database for investigation, verify a known-good backup, restore only while the application is stopped, then restart and check readiness and account-critical flows.
+5. **Verify:** confirm /health and /health/ready, authentication, one authorized read-only tool, rate-limit behavior, provider health and alert recovery. Verify no secrets are exposed and no unsafe fallback has weakened controls.
+6. **Close and learn:** document root cause, impact, timeline, actions, recovery evidence and follow-up owners. Remove temporary access, rotate any remaining exposed credentials, and apply retention/deletion rules to incident evidence.
+
+### First-response checklist by symptom
+
+- **Provider outage or circuit open:** check provider health and upstream status; allow configured fallback behavior; do not disable outbound safety checks or repeatedly retry an unhealthy provider. Escalate to the provider if the outage persists.
+- **Redis shared rate-limit outage / API 503:** verify the private Redis endpoint, TLS, credentials and network path. Keep the limiter fail-closed while Redis is configured; do not switch to per-worker in-memory limits as an emergency shortcut. Restore Redis or deliberately roll back the shared-limiter configuration through a reviewed change.
+- **Elevated 429s or suspected API abuse:** inspect aggregate rejection metrics and request IDs; apply edge controls or temporarily restrict ingress. Do not expose client IPs or targets in shared reports; do not weaken authentication or rate limits to clear the alert.
+- **Suspected token/secret exposure:** revoke at source immediately, issue a replacement through the secret manager, redeploy, verify the old credential no longer works, and review access/audit records. Treat repository history, build logs, screenshots and chat transcripts as possible exposure locations.
+- **Database corruption or accidental deletion:** stop writes, preserve the affected volume, identify the newest verified backup, run backup verification, restore with the documented offline procedure, then validate readiness and account/session behavior. Never overwrite the only copy of the affected database.
+- **Unexpected 5xx or latency:** compare request-rate, latency and error metrics with deployment changes and provider health. Roll back to the last known-good image/configuration if the change is implicated; preserve request IDs for focused investigation.
+
+Escalate immediately to the deployment owner for suspected unauthorized access, exposure of account data or secrets, unexplained database changes, or an incident that cannot be contained promptly. Determine any legal, contractual or user-notification obligations with the responsible organization; this runbook does not make that determination.
