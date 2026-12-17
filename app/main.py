@@ -56,6 +56,12 @@ async def health():
     return {"status":"ok","project":"ScopeForge","version":app.version,"providers":provider_service.health_status()}
 
 
+@app.get("/api/v1/providers/status", tags=["Provider Operations"])
+async def provider_status():
+    """Authenticated provider dashboard snapshot; operational metadata only."""
+    return provider_service.dashboard_status()
+
+
 def _bearer_token(authorization: str | None) -> str:
     scheme, separator, token = (authorization or "").partition(" ")
     if scheme.lower() != "bearer" or not separator or not token.strip():
