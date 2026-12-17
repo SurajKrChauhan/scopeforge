@@ -67,3 +67,12 @@ The consumer helper is covered by local integration tests using temporary artifa
 ## GitHub Actions supply-chain pinning
 
 All external GitHub Actions used by repository workflows are pinned to full 40-character commit SHAs rather than mutable version tags. This makes the action code selected by a workflow reviewable and prevents a moved tag from silently changing the dependency. When updating an action, verify the intended upstream release/tag and resolve it to its full commit SHA, review the upstream change and permissions, update the pin, and run the workflow checks. The repository regression test rejects non-SHA action references in workflow YAML. SHA pinning improves immutability but does not by itself prove an action is safe; continue reviewing upstream code, transitive dependencies, and requested permissions.
+
+
+## Release workflow permissions and artifact safety
+
+The release workflow grants repository-wide `contents: read`; only the tagged-release job receives the additional `id-token: write`, `attestations: write`, and `artifact-metadata: write` permissions required for provenance. The ordinary test workflow has read-only repository contents. The security workflow grants `security-events: write` only to its CodeQL job, while dependency auditing remains read-only. No workflow receives repository contents write permission.
+
+Before checksumming, the release workflow runs `scripts/validate-release-source.py` against the Git archive. It rejects absolute or traversal paths, symlinks and other non-regular archive entries, sensitive/local-state filename patterns, and PEM private-key markers in file contents. Content scanning is deliberately bounded-memory and is a targeted safeguard, not a general-purpose secret scanner; operators must still prevent credentials and tokens from entering Git history.
+
+The consumer verification helper rejects symlinked checksum manifests and artifacts, duplicate or path-bearing checksum entries, missing manifest files, and artifacts outside the manifest directory before checksum and provenance checks. The manifest format is intentionally limited to flat release filenames. These checks reduce path-substitution and traversal risks; they do not replace independent review of downloaded artifacts or GitHub attestation verification.
