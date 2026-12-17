@@ -50,3 +50,10 @@ ScopeForge is still a security-hardened development project, not a production-ce
 5. Cookie-authenticated unsafe requests without a valid CSRF token and same-origin Origin are rejected.
 6. Oversized API bodies and file uploads return HTTP 413.
 7. Confirm proxy and application logs contain no passwords, tokens, request bodies, submitted targets, or client IP addresses unless a documented lawful operational need requires them.
+
+
+### Log handling and incident response
+- Apply the retention and access policy in the operations guide (Deployment log retention and access policy); the supplied Compose rotation is size-based (10 MiB per file, three files), not a time-based retention guarantee.
+- Restrict centralized logs and dashboards to named operators on private networks, protect collector credentials as secrets, and test rotation/deletion of local and exported copies.
+- Use the incident-response runbook for provider, Redis, abuse, secret-exposure, availability and database-integrity incidents. Keep the shared API limiter fail-closed during Redis outages.
+- Do not collect or retain request bodies, submitted targets, credentials, cookies, authorization headers or raw provider errors in operational logs.
