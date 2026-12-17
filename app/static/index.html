@@ -22,6 +22,11 @@
 <article><i>◷</i><small>TLS SECURITY</small><h3>Certificate Expiry</h3><p>Check the expiry date of a verified public TLS certificate.</p><button data-tool="certexpiry">Open tool ↗</button></article>
 <article><i>▣</i><small>SECURITY REPORTS</small><h3>Domain Security Report</h3><p>Combine email DNS, TLS expiry and public DNS resolver checks in one report.</p><button data-tool="domainreport">Open tool ↗</button></article>
 </section>
+<section class="provider-panel" id="provider-panel" hidden aria-labelledby="provider-heading">
+ <div class="provider-heading"><div><div class="eyebrow">INTEGRATION OPERATIONS</div><h2 id="provider-heading">Public data providers</h2><p id="provider-note" role="status">Provider metrics are available after sign-in.</p></div><button type="button" id="refresh-providers" class="clear-history">Refresh status</button></div>
+ <div class="provider-metrics" id="provider-metrics"></div><div class="provider-list" id="provider-list" aria-live="polite"></div>
+ <small class="provider-footnote">Process-local counters only. No API keys, lookup targets or raw provider errors are displayed.</small>
+</section>
 <section class="workspace" id="workspace" hidden><div class="workspace-head"><div><div class="eyebrow">MODULE WORKSPACE</div><h2 id="tool-title">Tool</h2></div><button id="close-tool" class="close">×</button></div><form id="tool-form"><div id="tool-fields"></div><button class="run" type="submit">Run analysis →</button></form><div id="result" aria-live="polite"></div></section>
 <section class="history-panel" aria-labelledby="history-heading">
  <div class="history-heading"><div><div class="eyebrow">PRIVATE TO YOUR ACCOUNT</div><h2 id="history-heading">Account activity history</h2></div>
@@ -30,4 +35,4 @@
  <div id="history-list" class="history-list" aria-live="polite"></div>
  <button type="button" id="clear-history" class="clear-history">Clear all history</button>
 </section>
-<footer><span>ScopeForge v0.9.0</span><span>Use only on systems and data you are authorized to assess.</span><a href="/docs">API documentation ↗</a></footer></main><script src="/static/app.js"></script></body></html>
+<footer><span>ScopeForge v0.9.0</span><span>Use only on systems and data you are authorized to assess.</span><a href="/docs">API documentation ↗</a></footer></main><script src="/static/app.js"></script><script src="/static/providers.js"></script></body></html>
