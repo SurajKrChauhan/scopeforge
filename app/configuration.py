@@ -97,6 +97,27 @@ def validate_configuration(source=None):
     if deployment_env == "production" and not public_https and cookie_secure.lower() not in _TRUE:
         errors.append("Production requires an HTTPS SCOPEFORGE_PUBLIC_URL or SCOPEFORGE_COOKIE_SECURE=true.")
 
+    redis_url = _env(env, "SCOPEFORGE_RATE_LIMIT_REDIS_URL")
+    redis_hash_secret = _env(env, "SCOPEFORGE_RATE_LIMIT_HASH_SECRET")
+    if redis_url:
+        try:
+            redis = urlsplit(redis_url)
+            _ = redis.port
+            if (
+                redis.scheme.lower() not in {"redis", "rediss"}
+                or not redis.hostname
+                or redis.fragment
+            ):
+                raise ValueError
+            if deployment_env == "production" and redis.scheme.lower() != "rediss":
+                errors.append("Production shared rate limiting requires a rediss:// URL with TLS.")
+        except ValueError:
+            errors.append("SCOPEFORGE_RATE_LIMIT_REDIS_URL must be a valid redis:// or rediss:// URL.")
+        if len(redis_hash_secret) < 32 or redis_hash_secret.lower() in _PLACEHOLDER_SECRETS or len(set(redis_hash_secret)) < 4:
+            errors.append("SCOPEFORGE_RATE_LIMIT_HASH_SECRET must be a non-placeholder secret of at least 32 characters when Redis rate limiting is enabled.")
+    elif redis_hash_secret:
+        errors.append("SCOPEFORGE_RATE_LIMIT_HASH_SECRET requires SCOPEFORGE_RATE_LIMIT_REDIS_URL.")
+
     forwarded = _env(env, "FORWARDED_ALLOW_IPS", "127.0.0.1")
     if deployment_env == "production" and "*" in {part.strip() for part in forwarded.split(",")}:
         errors.append("FORWARDED_ALLOW_IPS must not be '*' in production; trust only the exact proxy address or CIDR.")
