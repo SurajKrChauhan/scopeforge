@@ -73,3 +73,10 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Download a privacy-safe JSON export of account profile and activity metadata
 - [x] Permanently delete an account after current-password confirmation, cascading dependent sessions and activity
 - [x] Dashboard controls, CSRF protection, automated ownership/deletion tests and documentation
+
+
+## API developer experience
+- [x] Add descriptive OpenAPI tag groups, project contact and Apache-2.0 license metadata
+- [x] Document account/operator authentication, cookie CSRF requirements, rate limits and request IDs
+- [x] Add copy-ready API quickstart examples and an endpoint-group reference
+- [x] Add automated OpenAPI metadata and request-ID response tests
