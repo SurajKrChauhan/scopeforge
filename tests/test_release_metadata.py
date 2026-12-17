@@ -70,7 +70,7 @@ def test_consumer_verification_script_checks_hashes_and_expected_signer():
     assert "gh attestation verify" in script
     assert "--signer-workflow" in script
     assert "SurajKrChauhan/scopeforge" in script
-    assert "SHA256 verification failed" in script
+    assert "SHA-256 verification failed" in script
     assert "All supplied artifacts passed" in script
 
 
