@@ -52,6 +52,30 @@ def test_tagged_release_workflow_validates_version_notes_security_and_readiness(
     assert '--tag "scopeforge:${GITHUB_REF_NAME}"' in workflow
 
 
+
+def test_python_dependency_hash_lock_is_adopted_by_docker_and_ci():
+    lock = ROOT / "requirements.lock"
+    assert lock.is_file(), "Committed hash-locked requirements.lock is required"
+    lock_text = lock.read_text(encoding="utf-8")
+    package_lines = re.findall(r"(?m)^[A-Za-z0-9_.-]+==[^\\s\\\\]+", lock_text)
+    assert len(package_lines) >= 20, "Expected a fully resolved direct and transitive dependency lock"
+    assert lock_text.count("--hash=sha256:") >= len(package_lines), "Every locked dependency must have SHA-256 hashes"
+
+    dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+    assert "COPY requirements.lock ." in dockerfile
+    assert "pip install --no-cache-dir --require-hashes -r requirements.lock" in dockerfile
+    assert "requirements.txt" not in dockerfile
+
+    tests = (ROOT / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
+    security = (ROOT / ".github" / "workflows" / "security.yml").read_text(encoding="utf-8")
+    release = (ROOT / ".github" / "workflows" / "release-validation.yml").read_text(encoding="utf-8")
+    assert "pip install --require-hashes -r requirements.lock" in tests
+    assert "pip-audit --requirement requirements.lock" in security
+    assert "pip install --require-hashes -r requirements.lock" in release
+    assert "pip-audit --requirement requirements.lock" in release
+    assert "cyclonedx-py requirements requirements.lock" in release
+
+
 def test_tagged_release_workflow_generates_and_validates_full_container_sbom():
     workflow = (ROOT / ".github" / "workflows" / "release-validation.yml").read_text(encoding="utf-8")
     assert "uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c" in workflow
