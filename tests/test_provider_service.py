@@ -97,3 +97,17 @@ def test_provider_service_validates_cache_and_circuit_limits():
         ProviderService([provider], cache_max_entries=0)
     with pytest.raises(ValueError):
         ProviderService([provider], failures_before_open=0)
+
+
+def test_dashboard_metrics_count_cache_and_provider_requests():
+    provider = FakeProvider("primary")
+    service = ProviderService([provider], cache_ttl_seconds=60)
+    asyncio.run(service.lookup("8.8.8.8"))
+    asyncio.run(service.lookup("8.8.8.8"))
+    snapshot = service.dashboard_status()
+    assert snapshot["lookups"] == 2
+    assert snapshot["cache_misses"] == 1
+    assert snapshot["cache_hits"] == 1
+    assert snapshot["failovers"] == 0
+    assert snapshot["cache"]["entries"] == 1
+    assert snapshot["providers"][0]["requests"] == 1
