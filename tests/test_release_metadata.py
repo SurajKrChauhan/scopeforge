@@ -526,7 +526,8 @@ def test_dependency_lock_freshness_workflow_is_scheduled_and_hash_enforced():
     assert '"requirements.lock"' in workflow
     assert '"pip==25.3"' in workflow
     assert '"pip-tools==7.5.2"' in workflow
-    assert "--check" in workflow
+    assert "/tmp/requirements.lock.generated" in workflow
+    assert "cmp --silent requirements.lock" in workflow
     assert "--generate-hashes" in workflow
     assert "pip install --require-hashes -r requirements.lock" in workflow
     assert "permissions:\n  contents: read" in workflow
