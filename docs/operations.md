@@ -53,3 +53,8 @@ A newly issued account session transactionally prunes expired sessions and revok
 ## Recovery-token retention
 
 Password-reset and email-verification tokens are stored only as SHA-256 hashes. On each token issuance, the application prunes expired tokens and consumed tokens whose expiry/consumption timestamp is older than 30 days. Recently expired or consumed records are retained for a short operational window; raw token values are never persisted. Cleanup runs transactionally with issuance and is safe to repeat.
+
+
+## HTTPS session-cookie configuration
+
+Session and CSRF cookies use the `Secure` attribute when the incoming request is HTTPS or `SCOPEFORGE_PUBLIC_URL` has an HTTPS scheme. For TLS-terminating reverse proxies where the application receives internal HTTP and the public URL is not configured, set `SCOPEFORGE_COOKIE_SECURE=1` to force the attribute. The same decision is used when clearing cookies so logout removes the matching cookie scope. Do not disable HTTPS at the public edge; configure trusted proxy handling rather than trusting arbitrary forwarded headers.
