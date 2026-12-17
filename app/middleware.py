@@ -11,6 +11,12 @@ from urllib.parse import urlsplit
 
 logger = logging.getLogger("scopeforge.audit")
 
+from app.observability import (
+    record_http_request,
+    record_rate_limit_backend_error,
+    record_rate_limit_rejection,
+)
+
 
 def parse_cors_origins(value: str | None) -> list[str]:
     """Parse explicit browser origins; wildcard CORS is forbidden."""
@@ -228,6 +234,8 @@ class RateLimitAuditMiddleware:
         try:
             allowed, retry_after = await self._allowed(client_key, time.monotonic(), request_id)
         except Exception:
+            record_rate_limit_backend_error()
+            record_http_request(scope.get("method", ""), 503, 0)
             # Never silently fall back to per-process state when a configured
             # shared limiter is unavailable; that would permit limit bypasses.
             body = b'{"detail":"Shared API rate limiting is temporarily unavailable.","request_id":"' + request_id.encode("ascii") + b'"}'
@@ -251,6 +259,8 @@ class RateLimitAuditMiddleware:
             return
 
         if not allowed:
+            record_rate_limit_rejection()
+            record_http_request(scope.get("method", ""), 429, 0)
             body = json.dumps({
                 "detail": "API rate limit exceeded. Please wait before retrying.",
                 "request_id": request_id,
@@ -290,12 +300,14 @@ class RateLimitAuditMiddleware:
         try:
             await self.app(scope, receive, audited_send)
         finally:
+            duration = time.monotonic() - started
+            record_http_request(scope.get("method", ""), status_code, duration)
             logger.info("api_request_complete", extra={
                 "event": "api_request_complete",
                 "request_id": request_id,
                 "method": scope.get("method", ""),
                 "status_code": status_code,
-                "duration_ms": round((time.monotonic() - started) * 1000, 2),
+                "duration_ms": round(duration * 1000, 2),
             })
 
 class ApiTokenMiddleware:
