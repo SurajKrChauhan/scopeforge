@@ -10,7 +10,12 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from app.modules.domain_intelligence import InvalidTarget, resolve_public_addresses, validate_hostname
+from app.modules.domain_intelligence import (
+    InvalidTarget,
+    is_public_unicast_address,
+    resolve_public_addresses,
+    validate_hostname,
+)
 
 
 class _PinnedHTTPSConnection(http.client.HTTPSConnection):
@@ -36,7 +41,7 @@ def _public_addresses(host: str) -> list[str]:
         normalized = validate_hostname(host)
         return resolve_public_addresses(normalized, 443)
 
-    if literal.is_multicast or not literal.is_global or getattr(literal, "ipv4_mapped", None) is not None:
+    if not is_public_unicast_address(literal):
         raise InvalidTarget("Private and non-global IP addresses are not allowed.")
     return [str(literal)]
 
