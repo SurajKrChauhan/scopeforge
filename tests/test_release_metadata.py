@@ -354,7 +354,7 @@ def test_consumer_verifier_rejects_symlinked_artifact_and_manifest_paths(tmp_pat
     artifact = tmp_path / "release.tar.gz"
     artifact.symlink_to(real_file)
     manifest = tmp_path / "SHA256SUMS"
-    manifest.write_text("0" * 64 + "  release.tar.gz\\n", encoding="utf-8")
+    manifest.write_text("0" * 64 + "  release.tar.gz\n", encoding="utf-8")
 
     fake_bin = tmp_path / "bin"
     fake_bin.mkdir()
@@ -383,7 +383,7 @@ def test_consumer_verifier_rejects_checksum_manifest_path_traversal(tmp_path):
     artifact = tmp_path / "release.tar.gz"
     artifact.write_bytes(b"payload")
     manifest = tmp_path / "SHA256SUMS"
-    manifest.write_text("0" * 64 + "  ../outside\\n", encoding="utf-8")
+    manifest.write_text("0" * 64 + "  ../outside\n", encoding="utf-8")
     fake_bin = tmp_path / "bin"
     fake_bin.mkdir()
     gh = fake_bin / "gh"
