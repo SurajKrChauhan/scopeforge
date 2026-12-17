@@ -227,3 +227,9 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Add a Python 3.11 lock-generation workflow using a pinned pip-tools resolver and SHA-256 package hashes.
 - [x] Verify the generated candidate installs with pip hash enforcement and upload it for review.
 - [x] Retrieve, review and commit requirements.lock; adopt hash-enforced installation and locked dependency auditing/SBOM generation across Docker and CI.
+
+
+## Container runtime hardening
+- [x] Run the image as a dedicated non-root user with a read-only root filesystem and all Linux capabilities dropped
+- [x] Enforce no-new-privileges and bound process count, memory, CPU, open files and temporary storage in the supplied Compose deployment
+- [x] Add regression coverage and deployment guidance for the runtime security boundary
