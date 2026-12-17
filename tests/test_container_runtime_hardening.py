@@ -42,3 +42,10 @@ def test_container_image_vulnerability_workflow_builds_scans_and_gates_findings(
     assert "trivy image" in workflow
     assert "--exit-code 1" in workflow
     assert "security-events: write" in workflow
+
+
+def test_dockerfile_applies_os_security_updates_before_app_installation():
+    dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+    assert "apt-get update && apt-get upgrade -y" in dockerfile
+    assert "apt-get clean && rm -rf /var/lib/apt/lists/*" in dockerfile
+    assert "python -m pip install --no-cache-dir --require-hashes -r requirements.lock" in dockerfile
