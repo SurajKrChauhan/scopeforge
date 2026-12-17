@@ -41,9 +41,11 @@ jobs:
             --strip-extras \
             --output-file /tmp/requirements.lock.generated \
             requirements.txt
-          if ! cmp --silent requirements.lock /tmp/requirements.lock.generated; then
+          sed -E 's#--output-file=[^ ]+#--output-file=LOCKFILE#' requirements.lock > /tmp/requirements.lock.committed
+          sed -E 's#--output-file=[^ ]+#--output-file=LOCKFILE#' /tmp/requirements.lock.generated > /tmp/requirements.lock.candidate
+          if ! cmp --silent /tmp/requirements.lock.committed /tmp/requirements.lock.candidate; then
             echo "requirements.lock is stale. Regenerate it with the dependency-lock workflow and review the resulting diff." >&2
-            diff -u requirements.lock /tmp/requirements.lock.generated || true
+            diff -u /tmp/requirements.lock.committed /tmp/requirements.lock.candidate || true
             exit 1
           fi
       - name: Verify hash-enforced installation
