@@ -56,7 +56,7 @@ jobs:
       - name: Install application and test dependencies
         run: |
           python -m pip install --upgrade pip pip-audit
-          pip install -r requirements.txt
+          python -m pip install --require-hashes -r requirements.lock
 
       - name: Run automated test suite
         run: pytest -q
@@ -67,7 +67,7 @@ jobs:
           node --check app/static/providers.js
 
       - name: Audit Python dependencies
-        run: pip-audit --requirement requirements.txt --progress-spinner off
+        run: pip-audit --requirement requirements.lock --progress-spinner off
 
       - name: Validate Docker Compose configuration
         run: docker compose config --quiet
@@ -119,7 +119,7 @@ jobs:
           bash scripts/package-release-source.sh "$version" "dist/scopeforge-${version}-source.tar.gz"
           docker save "scopeforge:${version}" | gzip -n > "dist/scopeforge-${version}-image.tar.gz"
           python -m pip install --upgrade cyclonedx-bom
-          cyclonedx-py requirements requirements.txt --output-file "dist/scopeforge-${version}-python-sbom.json" --output-format JSON
+          cyclonedx-py requirements requirements.lock --output-file "dist/scopeforge-${version}-python-sbom.json" --output-format JSON
           python scripts/validate-release-source.py "dist/scopeforge-${version}-source.tar.gz"
       
       - name: Generate full container image SBOM
