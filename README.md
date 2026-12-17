@@ -262,3 +262,10 @@ External public-data integrations use explicit adapters with bounded HTTPS reque
 ### Provider resilience
 
 IP lookups support ordered provider fallback, a 60-second circuit breaker after repeated failures, safe provider-health metadata and a bounded five-minute in-memory cache. The optional ipapi.co fallback is disabled by default; enable it with `SCOPEFORGE_PROVIDER_IPAPI_ENABLED=true`. See [provider integration documentation](docs/provider-integrations.md).
+
+
+## Account data export and deletion
+
+Signed-in users can download a JSON export from the dashboard or call `GET /api/v1/auth/export`. The export includes the account username, email, creation/verification state and up to 1,000 privacy-safe activity entries (tool label, outcome and timestamp). It never includes password hashes, session/token hashes, active session credentials or submitted lookup targets.
+
+To permanently delete an account, use `DELETE /api/v1/auth/account` with `current_password`. The operation requires a valid signed-in account session, verifies the current password, and deletes the account plus dependent sessions, verification/reset tokens and activity history through SQLite foreign-key cascades. Cookie-authenticated requests must include the normal CSRF token and same-origin protection. Deletion cannot be undone; database backups held by the operator are governed by the deployment's backup-retention policy.
