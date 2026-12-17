@@ -108,3 +108,8 @@ The automated test checks that the reference file retains its baseline directive
 The `Container Image Vulnerability Scan` workflow builds the application image locally for pushes, pull requests, a weekly schedule, and manual runs. Trivy checks operating-system packages and installed application libraries, creates a SARIF report for GitHub code scanning, and fails the job when fixable HIGH or CRITICAL findings are present. Unfixed findings are reported according to scanner output but do not block this initial gate; review them and track remediation rather than treating them as safe.
 
 The scan uses a pinned GitHub Action and a pinned Trivy version. It does not publish the image, deploy it, or replace the Python dependency audit and release SBOM. Review findings in the repository's Security / code scanning area and rebuild after updating affected base images or dependencies.
+
+
+## Container scan evidence and retention
+
+Each container scan attempts to retain the Trivy SARIF and JSON vulnerability reports, a CycloneDX SBOM generated from the exact locally built image, and metadata identifying the repository, commit and workflow run. The workflow uploads these as a uniquely named GitHub Actions artifact with a 30-day retention request, including when the later vulnerability gate fails, provided report files were produced. SARIF is also submitted to GitHub code scanning. Artifact retention is controlled by repository/org GitHub Actions retention policy and is not an immutable archive or a substitute for an approved long-term evidence store. Review and download artifacts from the exact workflow run when investigating a finding.
