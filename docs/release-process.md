@@ -12,6 +12,8 @@ ScopeForge is currently at development version `0.9.0`. A stable `1.0.0` release
 6. Review `docs/deployment-security.md`, environment configuration, database backup/restore instructions and provider data-flow documentation.
 7. Verify the API `/health` version and the Docker image's `org.opencontainers.image.version` label agree.
 
+The test suite includes release-metadata regression checks for the application version, Dockerfile default, changelog and release checklist. CI derives the Docker build argument from `app.version` rather than a separately hard-coded version, then verifies the resulting OCI label.
+
 ## Publishing
 
 After the release commit is merged and all required checks pass:
