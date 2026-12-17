@@ -102,3 +102,25 @@ def test_openapi_describes_authentication_rate_limits_and_api_groups():
 def test_api_responses_include_request_id_header():
     response = client.get("/api/v1/ip/8.8.8.8")
     assert response.headers.get("x-request-id")
+
+
+def test_readiness_endpoint_confirms_database_access(monkeypatch, tmp_path):
+    monkeypatch.setenv("SCOPEFORGE_DATABASE_PATH", str(tmp_path / "ready.sqlite3"))
+    response = client.get("/health/ready")
+    assert response.status_code == 200
+    assert response.json() == {
+        "status": "ready",
+        "project": "ScopeForge",
+        "checks": {"database": "ok"},
+    }
+
+
+def test_readiness_endpoint_hides_database_failure_details(monkeypatch):
+    def unavailable():
+        raise OSError("private database path and driver details")
+
+    monkeypatch.setattr(main.database, "initialize_database", unavailable)
+    response = client.get("/health/ready")
+    assert response.status_code == 503
+    assert response.json() == {"detail": "Persistent storage is unavailable."}
+    assert "private database path" not in response.text
