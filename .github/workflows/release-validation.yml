@@ -12,6 +12,11 @@ jobs:
   validate-release:
     name: Validate tagged release
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
     steps:
       - name: Check out tagged source
         uses: actions/checkout@v7
@@ -122,6 +127,21 @@ jobs:
           cd dist
           sha256sum "scopeforge-${version}-source.tar.gz" "scopeforge-${version}-image.tar.gz" "scopeforge-${version}-python-sbom.json" > SHA256SUMS
           sha256sum --check SHA256SUMS
+
+      - name: Generate signed SLSA build provenance
+        uses: actions/attest@v4
+        with:
+          subject-path: dist/*
+
+      - name: Verify signed artifact provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for artifact in dist/scopeforge-*-source.tar.gz dist/scopeforge-*-image.tar.gz dist/scopeforge-*-python-sbom.json dist/SHA256SUMS; do
+            gh attestation verify "$artifact" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release-validation.yml"
+          done
 
       - name: Upload release candidate artifacts
         uses: actions/upload-artifact@v7
