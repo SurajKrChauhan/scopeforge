@@ -41,7 +41,7 @@ def test_production_rejects_unsafe_public_urls(url):
 def test_production_accepts_https_public_origin_and_trusted_proxy():
     errors, warnings = validate_configuration({
         "SCOPEFORGE_ENV": "production",
-        "SCOPEFORGE_PUBLIC_URL": "https://scopeforge.example.com",
+        "SCOPEFORGE_PUBLIC_URL": "https://scopeforge-security.net",
         "FORWARDED_ALLOW_IPS": "172.20.0.2",
     })
     assert errors == []
@@ -59,7 +59,7 @@ def test_production_requires_secure_cookie_configuration():
 def test_production_rejects_wildcard_forwarded_header_trust():
     errors, _ = validate_configuration({
         "SCOPEFORGE_ENV": "production",
-        "SCOPEFORGE_PUBLIC_URL": "https://scopeforge.example.com",
+        "SCOPEFORGE_PUBLIC_URL": "https://scopeforge-security.net",
         "FORWARDED_ALLOW_IPS": "*",
     })
     assert any("FORWARDED_ALLOW_IPS" in error for error in errors)
@@ -108,7 +108,7 @@ def test_production_rejects_reserved_example_domains():
 def test_production_rejects_wildcard_inside_proxy_allowlist():
     errors, _ = validate_configuration({
         "SCOPEFORGE_ENV": "production",
-        "SCOPEFORGE_PUBLIC_URL": "https://scopeforge.example.com",
+        "SCOPEFORGE_PUBLIC_URL": "https://scopeforge-security.net",
         "FORWARDED_ALLOW_IPS": "172.20.0.2,*",
     })
     assert any("FORWARDED_ALLOW_IPS" in error for error in errors)
