@@ -124,3 +124,11 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Add startup validation for deployment mode, weak operator secrets, public HTTPS origin, Secure-cookie posture and trusted proxy configuration
 - [x] Reject partial or conflicting SMTP settings without exposing credential values
 - [x] Add automated configuration regression tests and document production environment settings
+
+
+## Database backup and restore hardening
+- [ ] Add a consistent SQLite online-backup utility with owner-only backup file permissions
+- [ ] Verify SQLite integrity and required account tables before accepting a backup
+- [ ] Restore only validated backups using atomic replacement while the application is stopped
+- [ ] Add automated backup, restore, corruption-rejection and schema-validation tests
+- [ ] Document safe Docker Compose backup, verification and restore procedures
