@@ -103,3 +103,30 @@ jobs:
           done
           if [ "$healthy" -ne 1 ]; then docker logs "$container_name"; echo "Container did not become healthy."; exit 1; fi
           docker exec "$container_name" python -c "from urllib.request import urlopen; assert urlopen('http://127.0.0.1:8000/health', timeout=3).status == 200; assert urlopen('http://127.0.0.1:8000/health/ready', timeout=3).status == 200"
+
+      - name: Package source, container image and dependency SBOM
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          mkdir -p dist
+          git archive --format=tar.gz --prefix="scopeforge-${version}/" --output="dist/scopeforge-${version}-source.tar.gz" HEAD
+          docker save "scopeforge:${version}" | gzip -n > "dist/scopeforge-${version}-image.tar.gz"
+          python -m pip install --upgrade cyclonedx-bom
+          cyclonedx-py requirements requirements.txt --output-file "dist/scopeforge-${version}-python-sbom.json" --output-format JSON
+          # Reject sensitive/local state paths if they ever become tracked source files.
+          if tar -tzf "dist/scopeforge-${version}-source.tar.gz" | grep -E '(^|/)(\.env($|\.)|.*\.(sqlite3?|db|pem|key|p12|pfx)$)'; then
+            echo "Release source archive contains a forbidden secret or local-state path." >&2
+            exit 1
+          fi
+          cd dist
+          sha256sum "scopeforge-${version}-source.tar.gz" "scopeforge-${version}-image.tar.gz" "scopeforge-${version}-python-sbom.json" > SHA256SUMS
+          sha256sum --check SHA256SUMS
+
+      - name: Upload release candidate artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: scopeforge-${{ github.ref_name }}-release-candidate
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
