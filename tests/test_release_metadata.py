@@ -438,3 +438,23 @@ def test_consumer_verifier_rejects_symlinked_checksum_manifest(tmp_path):
     )
     assert result.returncode != 0
     assert "symlink" in result.stderr.lower()
+
+
+
+def test_release_artifact_upload_is_run_and_attempt_qualified():
+    workflow = (ROOT / ".github" / "workflows" / "release-validation.yml").read_text(encoding="utf-8")
+    assert "github.run_id" in workflow
+    assert "github.run_attempt" in workflow
+    assert "retention-days: 30" in workflow
+    assert "include-hidden-files: false" in workflow
+    assert "if-no-files-found: error" in workflow
+
+
+def test_release_consumer_docs_download_exact_run_artifact_and_verify_manifest_separately():
+    process = (ROOT / "docs" / "release-process.md").read_text(encoding="utf-8")
+    assert "gh run view RUN_ID" in process
+    assert "gh run download RUN_ID" in process
+    assert "attempt-ATTEMPT-release-candidate" in process
+    assert "--checksums release-artifacts/SHA256SUMS" in process
+    assert "gh attestation verify release-artifacts/SHA256SUMS" in process
+    assert "not as a payload file" in process
