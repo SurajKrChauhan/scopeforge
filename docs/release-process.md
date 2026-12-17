@@ -53,6 +53,7 @@ bash scripts/verify-release-artifacts.sh \
   scopeforge-X.Y.Z-source.tar.gz \
   scopeforge-X.Y.Z-image.tar.gz \
   scopeforge-X.Y.Z-python-sbom.json \
+  scopeforge-container-sbom.cyclonedx.json \
   SHA256SUMS
 ```
 
