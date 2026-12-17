@@ -57,3 +57,10 @@ ScopeForge is still a security-hardened development project, not a production-ce
 - Restrict centralized logs and dashboards to named operators on private networks, protect collector credentials as secrets, and test rotation/deletion of local and exported copies.
 - Use the incident-response runbook for provider, Redis, abuse, secret-exposure, availability and database-integrity incidents. Keep the shared API limiter fail-closed during Redis outages.
 - Do not collect or retain request bodies, submitted targets, credentials, cookies, authorization headers or raw provider errors in operational logs.
+
+
+### Outbound target validation
+- Public HTTPS fetches resolve hostnames once per connection attempt, reject the entire DNS answer set if any address is unsafe, and connect to the validated IP while preserving the original hostname for TLS SNI and certificate verification.
+- Redirects are not followed by the shared HTTPS transport. RDAP and web-inspection callers reject 3xx responses rather than making a second request to an unvalidated destination.
+- The outbound address policy rejects non-global, reserved, multicast and IPv4-mapped destinations, plus IPv6 NAT64, 6to4 and Teredo transition ranges. This prevents transition-address encodings from bypassing ordinary private-address checks.
+- Keep deployment-level egress filtering enabled as defense in depth. Application validation is not a substitute for host/firewall/cloud-network controls; allow only required public provider traffic and block loopback, private, link-local, metadata-service and control-plane ranges.
