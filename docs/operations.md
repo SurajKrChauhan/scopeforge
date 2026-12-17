@@ -1,0 +1,40 @@
+# ScopeForge operations guide
+
+## Health probes
+
+Use the probes for different purposes:
+
+- `GET /health` is a **liveness** endpoint. A successful response means the application process is responding. It includes the configured provider health snapshot; it does not prove every upstream provider is reachable.
+- `GET /health/ready` is a **readiness** endpoint. It verifies that the persistent SQLite storage can be initialized and accessed. It returns HTTP 200 with `{"status":"ready","checks":{"database":"ok"}}` when ready, or HTTP 503 with a generic storage-unavailable message when the database check fails.
+
+A load balancer or container orchestrator should use readiness to decide whether to send traffic to an instance, and liveness to decide whether the process itself needs restarting. Do not use upstream-provider availability as a liveness condition: external provider outages should not cause healthy application processes to restart.
+
+Both health endpoints are intentionally unauthenticated and return no database path, credentials, tokens or exception details. Restrict access at the reverse proxy if your deployment policy requires private health endpoints.
+
+## Request correlation and audit logs
+
+Every `/api/` response receives a server-generated `X-Request-ID`. The ID is also included in privacy-safe audit events emitted by the `scopeforge.audit` logger. Rate-limited responses (HTTP 429) include both `X-Request-ID` and `Retry-After`.
+
+When investigating a failed API request:
+
+1. Ask the caller for the HTTP status and `X-Request-ID`.
+2. Search application logs for that request ID.
+3. Review the event name, method, status code and duration.
+4. Check the relevant provider status page or deployment health separately if the issue is upstream-related.
+
+Do not ask users to send bearer tokens, session cookies, CSRF tokens, passwords, full request bodies or confidential lookup data.
+
+## Audit-log privacy
+
+The request audit middleware intentionally records only request ID, HTTP method, response status and elapsed milliseconds. It does not log client IP addresses, URL paths, query strings, request bodies, authorization headers, cookies, lookup targets or provider credentials. Keep this boundary intact when adding diagnostics.
+
+The rate limiter and audit correlation are process-local. Use a trusted reverse proxy or shared edge service for distributed rate limiting across multiple workers or replicas. Configure log retention and access controls in the deployment platform; logs may still contain operational metadata and should not be made public.
+
+## Operational checklist
+
+- Terminate public traffic at a maintained HTTPS reverse proxy.
+- Configure trusted forwarded headers only for known proxy addresses.
+- Monitor liveness and readiness independently.
+- Alert on sustained HTTP 5xx and 429 rates without recording request payloads.
+- Keep SQLite backups encrypted and test restoration periodically.
+- Rotate and restrict access to application logs.
