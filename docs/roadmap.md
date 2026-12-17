@@ -80,3 +80,10 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Document account/operator authentication, cookie CSRF requirements, rate limits and request IDs
 - [x] Add copy-ready API quickstart examples and an endpoint-group reference
 - [x] Add automated OpenAPI metadata and request-ID response tests
+
+
+## Observability and operations
+- [x] Separate process liveness from persistent-storage readiness probes
+- [x] Return generic readiness failures without leaking internal database details
+- [x] Add automated readiness success/failure tests
+- [x] Document health-probe behavior and privacy-safe request-ID troubleshooting
