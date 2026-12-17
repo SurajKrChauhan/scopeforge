@@ -33,7 +33,6 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] In-memory API rate limiting (60 requests per client per minute)
 - [x] Bounded API request bodies (1 MiB default; bounded multipart envelope) and explicit 5 MiB file upload limit with 413 responses
 - [x] Privacy-safe structured request audit events
-
 - [x] Compare DNS answers across Cloudflare and Google DoH
 - [x] Passive certificate-transparency subdomain discovery (no active scanning)
 - [x] Point-in-time TLS certificate expiry summary
@@ -68,12 +67,10 @@ A feature is complete only after implementation, automated tests, and documentat
 - Avoid doxxing, stalking, private-account enumeration, and unauthorized personal-data collection.
 - Every external integration must document its data flow, terms, limits, and privacy implications.
 
-
 ## Account privacy controls
 - [x] Download a privacy-safe JSON export of account profile and activity metadata
 - [x] Permanently delete an account after current-password confirmation, cascading dependent sessions and activity
 - [x] Dashboard controls, CSRF protection, automated ownership/deletion tests and documentation
-
 
 ## API developer experience
 - [x] Add descriptive OpenAPI tag groups, project contact and Apache-2.0 license metadata
@@ -81,16 +78,20 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Add copy-ready API quickstart examples and an endpoint-group reference
 - [x] Add automated OpenAPI metadata and request-ID response tests
 
-
 ## Observability and operations
 - [x] Separate process liveness from persistent-storage readiness probes
 - [x] Return generic readiness failures without leaking internal database details
 - [x] Add automated readiness success/failure tests
 - [x] Document health-probe behavior and privacy-safe request-ID troubleshooting
 
-
 ## Automated security testing
 - [x] Add a dedicated GitHub Actions dependency vulnerability audit for the Python requirements
 - [x] Add scheduled and manually triggerable security scans
 - [x] Add CodeQL static analysis for Python and JavaScript/TypeScript
 - [x] Document security workflow behavior and remediation expectations
+
+## Automated dependency updates
+- [x] Configure weekly Dependabot updates for Python dependencies
+- [x] Configure weekly Dependabot updates for GitHub Actions
+- [x] Group minor and patch updates to reduce pull-request noise
+- [x] Label dependency pull requests for easier review
