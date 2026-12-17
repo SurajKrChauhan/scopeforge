@@ -18,11 +18,11 @@ The test suite includes release-metadata regression checks for the application v
 
 A tag push matching `v*` starts `.github/workflows/release-validation.yml`. It rejects non-semantic tags, requires the tag version to match `app/version.py`, and requires a matching `## [X.Y.Z]` section in `CHANGELOG.md`. It then runs the test suite, JavaScript syntax checks, the Python dependency audit, Docker Compose validation, a version-labelled image build, and container liveness/readiness smoke checks. A tag is not considered validated until this workflow succeeds.
 
-After the container smoke test, the workflow packages a Git-tracked source archive, a compressed Docker image archive, and a CycloneDX JSON SBOM for Python requirements. It also scans the exact locally built Docker image with Anchore Syft through the pinned `anchore/sbom-action` release and creates a second CycloneDX SBOM covering the packages detected in the final container image, including OS-level and application packages. The workflow validates that the container SBOM is CycloneDX JSON with a non-empty component list. It then generates and verifies SHA-256 checksums for the source archive, image archive and both SBOMs, rejects secret/local-state path patterns in the source archive, and uploads the complete set as a 30-day GitHub Actions artifact. The container SBOM describes packages detected in the final image; it does not prove that every runtime-loaded component or external service has been inventoried.
+After the container smoke test, the workflow packages a Git-tracked source archive, a compressed Docker image archive, and a CycloneDX JSON SBOM for Python requirements. It also scans the exact locally built Docker image with Anchore Syft through the pinned `anchore/sbom-action` release and creates a second CycloneDX SBOM covering the packages detected in the final container image, including OS-level and application packages. The workflow validates that the container SBOM is CycloneDX JSON with a non-empty component list. It then generates and verifies SHA-256 checksums for the source archive, image archive and both SBOMs, rejects secret/local-state path patterns in the source archive, and uploads the complete set as a 30-day GitHub Actions artifact. The artifact name includes the tag, workflow run ID and run attempt so reruns cannot be confused with earlier attempts. Hidden files are excluded from the upload, and the upload fails if the expected artifact directory is empty. GitHub repository retention limits may impose a shorter maximum than the workflow requests. The container SBOM describes packages detected in the final image; it does not prove that every runtime-loaded component or external service has been inventoried.
 
 The workflow also creates Sigstore-backed SLSA build provenance attestations for the packaged files and verifies each attestation with the GitHub CLI, restricting the expected signer to this repository's release-validation workflow. This requires GitHub artifact-attestation permissions and a public repository under supported GitHub plans. Consumers can independently verify downloaded files with `gh attestation verify FILE --repo SurajKrChauhan/scopeforge`. SHA-256 checksums detect accidental or malicious file changes; signed attestations provide a separate verifiable claim about build origin.
 
-This workflow validates and stores a release candidate only. It does not publish a container image to a registry, create a GitHub Release, deploy production, or run a live external security assessment. Artifacts are retained by GitHub Actions for 30 days.
+This workflow validates and stores a release candidate only. It does not publish a container image to a registry, create a GitHub Release, deploy production, or run a live external security assessment. Artifacts are requested to be retained by GitHub Actions for 30 days, subject to the repository's configured maximum retention policy. The run-and-attempt-qualified artifact name is `scopeforge-vX.Y.Z-run-RUN_ID-attempt-ATTEMPT-release-candidate`.
 
 ## Publishing
 
@@ -46,20 +46,38 @@ The Dockerfile sets OCI title, version, license and source labels. When building
 
 ## Independent artifact verification
 
-Download the source archive, image archive, Python SBOM, container-image SBOM and `SHA256SUMS` from the same tagged workflow run. Keep the files together in one directory. Install and authenticate the GitHub CLI, then run:
+First identify a successful tagged-release run and confirm its tag, commit and conclusion in GitHub Actions. With GitHub CLI installed and authenticated, download the artifact using its exact run ID and attempt-qualified name:
+
+```bash
+gh run view RUN_ID --repo SurajKrChauhan/scopeforge \
+  --json conclusion,headBranch,headSha,attempt,url
+gh run download RUN_ID --repo SurajKrChauhan/scopeforge \
+  --name "scopeforge-vX.Y.Z-run-RUN_ID-attempt-ATTEMPT-release-candidate" \
+  --dir release-artifacts
+```
+
+Replace `RUN_ID`, `ATTEMPT` and `vX.Y.Z` with values from that successful run. Keep the downloaded files together in `release-artifacts/`. Then verify the four payload files against the manifest and their signed provenance:
 
 ```bash
 bash scripts/verify-release-artifacts.sh \
-  scopeforge-X.Y.Z-source.tar.gz \
-  scopeforge-X.Y.Z-image.tar.gz \
-  scopeforge-X.Y.Z-python-sbom.json \
-  scopeforge-container-sbom.cyclonedx.json \
-  SHA256SUMS
+  --checksums release-artifacts/SHA256SUMS \
+  release-artifacts/scopeforge-X.Y.Z-source.tar.gz \
+  release-artifacts/scopeforge-X.Y.Z-image.tar.gz \
+  release-artifacts/scopeforge-X.Y.Z-python-sbom.json \
+  release-artifacts/scopeforge-container-sbom.cyclonedx.json
+```
+
+`SHA256SUMS` is passed with `--checksums`, not as a payload file: the manifest does not checksum itself. Verify the manifest's own signed provenance separately:
+
+```bash
+gh attestation verify release-artifacts/SHA256SUMS \
+  --repo SurajKrChauhan/scopeforge \
+  --signer-workflow SurajKrChauhan/scopeforge/.github/workflows/release-validation.yml
 ```
 
 The script verifies the complete checksum manifest before checking each supplied file's GitHub attestation. It also requires every supplied artifact to be in the manifest and stored beside it, preventing an unlisted file from being passed through to provenance verification. It restricts the expected signer to `SurajKrChauhan/scopeforge/.github/workflows/release-validation.yml`. Use `--repo OWNER/REPO` for a fork or a renamed repository, but only when that repository's release workflow is the trusted publisher. A checksum match alone does not establish publisher identity; the attestation check is required.
 
-The script is a consumer-side helper and does not download files, authenticate the GitHub CLI, or establish that a release is safe to deploy. Do not run or deploy an artifact solely because these checks pass. Independent verification against a real downloaded tagged-release artifact remains pending until an operator-approved tag has completed the release workflow.
+The script is a consumer-side helper and does not download files, authenticate the GitHub CLI, or establish that a release is safe to deploy. The run ID, tag, commit SHA, successful conclusion and attempt number must be checked against the intended release before trusting the downloaded artifact. Do not run or deploy an artifact solely because these checks pass. Independent verification against a real downloaded tagged-release artifact remains pending until an operator-approved tag has completed the release workflow.
 
 
 The consumer helper is covered by local integration tests using temporary artifacts and a stub GitHub CLI. Tests verify the expected signer on valid input, and reject modified or unlisted files and files outside the manifest directory before invoking GitHub. A separate negative test confirms that a failed GitHub attestation command returns a non-zero result and never prints the success message. These tests validate local failure handling; they do not simulate GitHub's cryptographic verification service. The release workflow also checks that the generated container SBOM is CycloneDX JSON with a non-empty component inventory before checksumming and attesting it.
