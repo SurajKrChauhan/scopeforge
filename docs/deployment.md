@@ -38,6 +38,8 @@ For a multi-worker or multi-replica deployment, configure a managed Redis-compat
 
 Use the real public HTTPS URL in `SCOPEFORGE_PUBLIC_URL`; email links must not point to localhost. Never put secrets in Git, image layers, screenshots or support logs.
 
+For centralized Prometheus monitoring, set `SCOPEFORGE_METRICS_TOKEN` to a unique random secret of at least 32 characters in the deployment secret store. ScopeForge keeps `/metrics` disabled (404) when this value is empty and requires the matching Bearer token when enabled. Keep the scrape endpoint on a private monitoring network and configure Prometheus with a read-only bearer-token file; see [Prometheus operations](operations.md#prometheus-metrics-and-alerting).
+
 ## 3. Validate and start
 
 ```bash
