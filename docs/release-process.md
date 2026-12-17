@@ -20,6 +20,8 @@ A tag push matching `v*` starts `.github/workflows/release-validation.yml`. It r
 
 After the container smoke test, the workflow packages a Git-tracked source archive, a compressed Docker image archive, and a CycloneDX JSON SBOM for the Python requirements. It generates and verifies SHA-256 checksums for all three files, rejects secret/local-state path patterns in the source archive, and uploads the files as a 30-day GitHub Actions artifact. The SBOM describes Python requirements; it is not a complete operating-system/container SBOM.
 
+The workflow also creates Sigstore-backed SLSA build provenance attestations for the packaged files and verifies each attestation with the GitHub CLI, restricting the expected signer to this repository's release-validation workflow. This requires GitHub artifact-attestation permissions and a public repository under supported GitHub plans. Consumers can independently verify downloaded files with `gh attestation verify FILE --repo SurajKrChauhan/scopeforge`. SHA-256 checksums detect accidental or malicious file changes; signed attestations provide a separate verifiable claim about build origin.
+
 This workflow validates and stores a release candidate only. It does not publish a container image to a registry, create a GitHub Release, deploy production, or run a live external security assessment. Artifacts are retained by GitHub Actions for 30 days.
 
 ## Publishing
