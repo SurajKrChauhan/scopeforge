@@ -60,7 +60,10 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Container deployment guide, Compose validation and runtime health smoke test in CI
 - [x] Accessibility and mobile UI improvements: skip navigation, labelled controls, live status announcements, Escape-to-close and focus restoration, visible keyboard focus, reduced-motion support, and compact mobile layouts
 
-## Production security hardening\n- [x] Bound process-local login, password-reset and email-verification limiter state; periodically prune expired client buckets and test capacity eviction\n\n## Safety requirements
+## Production security hardening
+- [x] Bound process-local login, password-reset and email-verification limiter state; periodically prune expired client buckets and test capacity eviction
+
+## Safety requirements
 - Only public, consent-based data sources.
 - Active checks only for assets the operator owns or is authorized to assess.
 - Never expose API keys in the browser or commit secrets.
@@ -102,29 +105,24 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Document the release checklist and security vulnerability reporting process
 - [x] Add a contributor pull-request checklist
 
-
 ## Session lifecycle hardening
 - [x] Cap active sessions per account and prune long-expired/revoked session records on issuance
 - [x] Add regression tests for session limits and retention cleanup
-
 
 ## Recovery-token lifecycle hardening
 - [x] Prune expired and long-consumed password-reset/email-verification token records during token issuance
 - [x] Keep a 30-day operational retention window and preserve recent records
 - [x] Add automated regression coverage for both token tables
 
-
 ## Production cookie configuration hardening
 - [x] Set Secure on session and CSRF cookies when the public deployment URL uses HTTPS, including TLS-terminating proxy deployments
 - [x] Provide an explicit secure-cookie override for deployments without a public URL setting
 - [x] Apply matching Secure attributes when clearing cookies and add regression coverage
 
-
 ## Production configuration and secret hardening
 - [x] Add startup validation for deployment mode, weak operator secrets, public HTTPS origin, Secure-cookie posture and trusted proxy configuration
 - [x] Reject partial or conflicting SMTP settings without exposing credential values
 - [x] Add automated configuration regression tests and document production environment settings
-
 
 ## Database backup and restore hardening
 - [x] Add a consistent SQLite online-backup utility with owner-only backup file permissions
@@ -133,14 +131,12 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Add automated backup, restore, corruption-rejection and schema-validation tests
 - [x] Document safe Docker Compose backup, verification and restore procedures
 
-
 ## Distributed operations and monitoring
 - [x] Add optional Redis-backed atomic API rate limiting shared across workers and replicas
 - [x] Hash client identifiers before storing shared rate-limit keys and fail closed when the configured backend is unavailable
 - [x] Validate shared-rate-limit configuration and document deployment, privacy and outage behavior
 - [x] Add token-protected Prometheus metrics for API errors, latency, throttling, provider health and backend availability; provide starter alert rules
 - [x] Define deployment log retention, access controls and operational incident-response procedures
-
 
 ## Advanced security hardening
 - [x] Harden outbound destination classification against reserved and IPv6 transition ranges; share the policy across DNS resolution, reverse DNS and pinned HTTPS requests
@@ -150,13 +146,11 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Add a hardened Nginx TLS reverse-proxy reference configuration and automated baseline-directive regression test (live certificate/proxy validation remains a deployment-stage task)
 - [x] Add security regression tests for account isolation, CSRF, outbound URL/redirect controls, response bounds and request limits; document the authorized staging assessment plan
 
-
 ## Production readiness and release validation
 - [x] Add automated regression checks that application version, Dockerfile default and changelog stay aligned
 - [x] Derive the CI Docker image version from the application's single source of truth and verify the OCI version label
 - [ ] Perform a real staging deployment smoke test for HTTPS proxy, readiness, authentication, SMTP and backup/restore (requires operator-provided staging environment)
 - [ ] Complete the separately authorized staging penetration test
-
 
 ## Tagged release validation
 - [x] Validate semantic version tags against the single application version and a matching changelog release section
@@ -164,51 +158,28 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Smoke-test container liveness and persistent-storage readiness before considering a tag validated
 - [ ] Publish a GitHub Release and deploy a validated tag only after operator approval and staging sign-off
 
-
 ## Release packaging and artifact integrity
 - [x] Package tagged source and Docker image archives as CI artifacts without publishing them to a registry
 - [x] Generate a CycloneDX SBOM for Python requirements and verify SHA-256 checksums for all release candidate files
 - [x] Reject secret/local-state path patterns in the packaged source archive and retain candidate artifacts for 30 days
 - [ ] Publish artifacts with an approved GitHub Release after staging sign-off
 
-
 ## Release provenance and verification
 - [x] Generate Sigstore-backed SLSA build provenance for tagged release candidate artifacts
 - [x] Verify each source, image archive, SBOM and checksum artifact against the expected repository workflow identity
-- [x] Provide a consumer-side helper to verify SHA-256 manifests and expected GitHub workflow attestations\n- [ ] Exercise independent verification against a downloaded artifact from a completed tagged release
-
+- [x] Provide a consumer-side helper to verify SHA-256 manifests and expected GitHub workflow attestations
+- [ ] Exercise independent verification against a downloaded artifact from a completed tagged release
 
 ## Release consumer verification hardening
 - [x] Reject artifact paths outside the checksum-manifest directory before provenance verification
 - [x] Verify GitHub CLI attestation failures propagate as non-zero helper failures without a success message
 - [x] Add integration tests for both failure paths using temporary files and a stub CLI
 
-
-## Complete container software inventory
-- [x] Generate a CycloneDX SBOM from the exact built container image using a pinned Anchore SBOM action release
-- [x] Validate the container SBOM format and require a non-empty package component list
-- [x] Include the container SBOM in checksums, signed provenance verification and release-candidate artifacts
-
-### GitHub Actions supply-chain hardening
-- [x] Pin checkout, setup, attestation, artifact-upload, CodeQL and SBOM actions to full immutable commit SHAs.
-- [x] Add regression coverage requiring every external GitHub Action reference in workflow YAML to use a 40-character commit SHA.
-- [x] Document safe action-update and upstream-review procedure.
-
-
-### Release workflow permissions and artifact security review
-- [x] Keep repository-wide workflow permissions read-only and scope provenance/CodeQL write permissions to the jobs that require them.
-- [x] Validate source archives for unsafe paths, links, sensitive filenames and PEM private-key material before checksumming.
-- [x] Reject symlinked consumer artifacts/manifests and checksum entries containing paths or duplicates.
-- [x] Add regression coverage and document the remaining limits of targeted secret-pattern checks.
-
-
-### Release artifact retention and consumer download hardening
+## Release artifact retention and consumer download hardening
 - [x] Give each release candidate artifact a tag, workflow run ID and run-attempt-qualified name.
 - [x] Keep an explicit 30-day retention request, fail on missing files and exclude hidden files from the upload.
 - [x] Document exact-run download commands and verify the checksum manifest separately from its payload files.
-- [x] Add regression tests for upload naming, retention and consumer download instructions.
 - [ ] Independently download and verify artifacts from an operator-approved successful tagged release.
-
 
 ## Release candidate reproducibility and build consistency
 - [x] Package source archives with commit-derived Git metadata and timestamp-free gzip compression.
@@ -216,7 +187,6 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Embed and verify the exact Git revision in the Docker image OCI metadata.
 - [x] Pin the official multi-platform Python 3.11 slim base image to its verified manifest-list SHA-256 digest.
 - [x] Lock direct and transitive Python application/test dependencies with SHA-256 hashes; enforce the lock in Docker, Tests, Security and tagged Release workflows (container image byte-for-byte reproducibility remains unclaimed).
-
 
 ## Dependency lock freshness monitoring
 - [x] Add a weekly and change-triggered dependency lock freshness check using pinned pip and pip-tools versions
@@ -228,16 +198,14 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Verify the generated candidate installs with pip hash enforcement and upload it for review.
 - [x] Retrieve, review and commit requirements.lock; adopt hash-enforced installation and locked dependency auditing/SBOM generation across Docker and CI.
 
-
 ## Container runtime hardening
 - [x] Run the image as a dedicated non-root user with a read-only root filesystem and all Linux capabilities dropped
 - [x] Enforce no-new-privileges and bound process count, memory, CPU, open files and temporary storage in the supplied Compose deployment
 - [x] Add regression coverage and deployment guidance for the runtime security boundary
 
-
 ## Container image security
 - [x] Build the container image in CI and scan OS/application-library vulnerabilities on pull requests, main-branch pushes, weekly schedule and manual dispatch
 - [x] Upload Trivy SARIF findings to GitHub code scanning and fail CI for fixable HIGH/CRITICAL findings
 - [x] Retain per-run Trivy SARIF/JSON reports and a CycloneDX SBOM for the exact built image as uniquely named 30-day CI artifacts; validate report structure and record commit/run metadata
-- [ ] Review scan findings and remediate any applicable vulnerabilities; re-run scans after base-image/dependency updates
-
+- [x] Review the retained scan evidence and remove the fixed-vulnerable build-only pip installer from the runtime image (Debian HIGH findings had no fixed versions in the recorded snapshot; keep tracking and rescan).
+- [ ] Rebuild and rescan to verify pip is absent and assess updated Debian package findings.
