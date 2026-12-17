@@ -188,3 +188,8 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Generate a CycloneDX SBOM from the exact built container image using a pinned Anchore SBOM action release
 - [x] Validate the container SBOM format and require a non-empty package component list
 - [x] Include the container SBOM in checksums, signed provenance verification and release-candidate artifacts
+
+### GitHub Actions supply-chain hardening
+- [x] Pin checkout, setup, attestation, artifact-upload, CodeQL and SBOM actions to full immutable commit SHAs.
+- [x] Add regression coverage requiring every external GitHub Action reference in workflow YAML to use a 40-character commit SHA.
+- [x] Document safe action-update and upstream-review procedure.
