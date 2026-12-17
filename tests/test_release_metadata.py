@@ -51,3 +51,14 @@ def test_tagged_release_workflow_packages_artifacts_and_verifies_checksums():
     assert "actions/upload-artifact@v7" in workflow
     assert "retention-days: 30" in workflow
     assert "if-no-files-found: error" in workflow
+
+
+def test_tagged_release_workflow_generates_and_verifies_signed_provenance():
+    workflow = (ROOT / ".github" / "workflows" / "release-validation.yml").read_text(encoding="utf-8")
+    assert "id-token: write" in workflow
+    assert "attestations: write" in workflow
+    assert "artifact-metadata: write" in workflow
+    assert "uses: actions/attest@v4" in workflow
+    assert "subject-path: dist/*" in workflow
+    assert "gh attestation verify" in workflow
+    assert "--signer-workflow" in workflow
