@@ -216,3 +216,8 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Embed and verify the exact Git revision in the Docker image OCI metadata.
 - [x] Pin the official multi-platform Python 3.11 slim base image to its verified manifest-list SHA-256 digest.
 - [ ] Lock all direct and transitive Python build/runtime dependencies with hashes and verify installation from the lock before claiming byte-identical container image builds.
+
+## Python dependency hash-lock preparation
+- [x] Add a Python 3.11 lock-generation workflow using a pinned pip-tools resolver and SHA-256 package hashes.
+- [x] Verify the generated candidate installs with pip hash enforcement and upload it for review.
+- [ ] Retrieve, review and commit the generated requirements.lock; adopt it in Docker and CI.
