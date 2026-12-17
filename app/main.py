@@ -86,6 +86,18 @@ async def health():
     return {"status":"ok","project":"ScopeForge","version":app.version,"providers":provider_service.health_status()}
 
 
+@app.get("/health/ready", tags=["System"])
+async def readiness():
+    """Readiness probe: verify the persistent account database is reachable."""
+    try:
+        database.initialize_database()
+    except Exception:
+        # Keep internal paths, driver messages and deployment details out of
+        # the public health response; operators can correlate via server logs.
+        raise HTTPException(status_code=503, detail="Persistent storage is unavailable.")
+    return {"status": "ready", "project": "ScopeForge", "checks": {"database": "ok"}}
+
+
 @app.get("/api/v1/providers/status", tags=["Provider Operations"])
 async def provider_status():
     """Authenticated provider dashboard snapshot; operational metadata only."""
