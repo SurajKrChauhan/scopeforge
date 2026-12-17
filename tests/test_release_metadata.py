@@ -360,7 +360,7 @@ def test_consumer_verifier_rejects_symlinked_artifact_and_manifest_paths(tmp_pat
     fake_bin.mkdir()
     marker = tmp_path / "gh-called"
     gh = fake_bin / "gh"
-    gh.write_text(f"#!/bin/sh\\ntouch \\"{marker}\\"\\n", encoding="utf-8")
+    gh.write_text(f'#!/bin/sh\ntouch "{marker}"\n', encoding="utf-8")
     gh.chmod(0o755)
     env = os.environ.copy()
     env["PATH"] = f"{fake_bin}{os.pathsep}{env.get('PATH', '')}"
