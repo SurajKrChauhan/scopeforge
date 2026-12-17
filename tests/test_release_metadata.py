@@ -187,3 +187,74 @@ def test_consumer_verification_script_rejects_artifact_not_listed_in_manifest(tm
     assert result.returncode != 0
     assert "not listed in the checksum manifest" in result.stderr
     assert not marker.exists()
+
+
+
+def test_consumer_verification_script_rejects_artifact_outside_manifest_directory(tmp_path):
+    if not shutil.which("bash") or not shutil.which("sha256sum"):
+        import pytest
+        pytest.skip("bash and sha256sum are required for this integration test")
+
+    manifest_dir = tmp_path / "manifest"
+    outside_dir = tmp_path / "outside"
+    manifest_dir.mkdir()
+    outside_dir.mkdir()
+    listed = manifest_dir / "release.tar.gz"
+    listed.write_bytes(b"release")
+    outside = outside_dir / "release.tar.gz"
+    outside.write_bytes(b"release")
+    manifest = manifest_dir / "SHA256SUMS"
+    with manifest.open("w", encoding="utf-8") as output:
+        subprocess.run(["sha256sum", listed.name], cwd=manifest_dir, check=True, text=True, stdout=output)
+
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    marker = tmp_path / "gh-was-called"
+    gh = fake_bin / "gh"
+    gh.write_text(f"#!/bin/sh\ntouch \"{marker}\"\n", encoding="utf-8")
+    gh.chmod(0o755)
+    env = os.environ.copy()
+    env["PATH"] = f"{fake_bin}{os.pathsep}{env.get('PATH', '')}"
+
+    result = subprocess.run(
+        ["bash", str(ROOT / "scripts" / "verify-release-artifacts.sh"),
+         "--checksums", str(manifest), str(outside)],
+        env=env, capture_output=True, text=True, check=False,
+    )
+    assert result.returncode != 0
+    assert "stored beside the checksum manifest" in result.stderr
+    assert not marker.exists()
+
+
+def test_consumer_verification_script_propagates_attestation_failure(tmp_path):
+    if not shutil.which("bash") or not shutil.which("sha256sum"):
+        import pytest
+        pytest.skip("bash and sha256sum are required for this integration test")
+
+    artifact = tmp_path / "release.tar.gz"
+    artifact.write_bytes(b"valid checksum, invalid provenance")
+    manifest = tmp_path / "SHA256SUMS"
+    with manifest.open("w", encoding="utf-8") as output:
+        subprocess.run(["sha256sum", artifact.name], cwd=tmp_path, check=True, text=True, stdout=output)
+
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    marker = tmp_path / "gh-args.txt"
+    gh = fake_bin / "gh"
+    gh.write_text(
+        "#!/bin/sh\necho \"$*\" > \"$GH_ARGS_FILE\"\nexit 23\n",
+        encoding="utf-8",
+    )
+    gh.chmod(0o755)
+    env = os.environ.copy()
+    env["PATH"] = f"{fake_bin}{os.pathsep}{env.get('PATH', '')}"
+    env["GH_ARGS_FILE"] = str(marker)
+
+    result = subprocess.run(
+        ["bash", str(ROOT / "scripts" / "verify-release-artifacts.sh"),
+         "--checksums", str(manifest), str(artifact)],
+        env=env, capture_output=True, text=True, check=False,
+    )
+    assert result.returncode == 23
+    assert "attestation verify" in marker.read_text(encoding="utf-8")
+    assert "All supplied artifacts passed" not in result.stdout
