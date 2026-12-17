@@ -6,7 +6,7 @@ from app.main import app
 
 def test_api_json_body_above_limit_returns_413(tmp_path, monkeypatch):
     monkeypatch.setenv("SCOPEFORGE_DATABASE_PATH", str(tmp_path / "body-limit.sqlite3"))
-    client = TestClient(app)
+    client = TestClient(app, client=("192.0.2.210", 1234))
     payload = b"x" * (1024 * 1024 + 1)
 
     response = client.post(
@@ -30,7 +30,7 @@ def test_uploaded_file_above_five_mib_returns_413(tmp_path, monkeypatch):
     with database.connect() as db:
         db.execute("UPDATE users SET email_verified = 1 WHERE id = ?", (user["id"],))
     session = database.create_session(user["id"])
-    client = TestClient(app)
+    client = TestClient(app, client=("192.0.2.211", 1234))
 
     response = client.post(
         "/api/v1/analyze/file-metadata",
