@@ -9,3 +9,4 @@ redis>=5.0,<7.0
 prometheus-client>=0.21,<1.0
 setuptools>=80.9.0,<100.0
 wheel>=0.46.2,<1.0
+# Keep installer metadata tooling patched in runtime images.
