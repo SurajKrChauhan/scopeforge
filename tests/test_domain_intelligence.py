@@ -38,6 +38,8 @@ def test_resolver_returns_unique_public_addresses(monkeypatch):
 @pytest.mark.parametrize("address", [
     "127.0.0.1", "10.0.0.5", "169.254.169.254", "::1", "fc00::1",
     "fe80::1", "224.0.0.1", "0.0.0.0", "::ffff:127.0.0.1",
+    "64:ff9b::a9fe:a9fe", "64:ff9b:1::a9fe:a9fe",
+    "2002:a9fe:a9fe::1", "2001::1",
 ])
 def test_resolver_rejects_non_public_answers(address, monkeypatch):
     monkeypatch.setattr(socket, "getaddrinfo", lambda *args, **kwargs: _answers(address))
