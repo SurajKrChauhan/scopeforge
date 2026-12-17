@@ -118,3 +118,9 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Set Secure on session and CSRF cookies when the public deployment URL uses HTTPS, including TLS-terminating proxy deployments
 - [x] Provide an explicit secure-cookie override for deployments without a public URL setting
 - [x] Apply matching Secure attributes when clearing cookies and add regression coverage
+
+
+## Production configuration and secret hardening
+- [x] Add startup validation for deployment mode, weak operator secrets, public HTTPS origin, Secure-cookie posture and trusted proxy configuration
+- [x] Reject partial or conflicting SMTP settings without exposing credential values
+- [x] Add automated configuration regression tests and document production environment settings
