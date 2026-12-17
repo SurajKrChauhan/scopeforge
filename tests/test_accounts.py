@@ -4,7 +4,8 @@ from itertools import count
 _client_ips = count(1)
 
 def make_client(**kwargs):
-    return TestClient(app, client=(f"192.0.2.{next(_client_ips)}", 1234), **kwargs)
+    kwargs.setdefault("client", (f"192.0.2.{next(_client_ips)}", 1234))
+    return TestClient(app, **kwargs)
 import pytest
 
 from app import database
