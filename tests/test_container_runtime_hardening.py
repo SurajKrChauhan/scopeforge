@@ -49,3 +49,17 @@ def test_dockerfile_applies_os_security_updates_before_app_installation():
     assert "apt-get update && apt-get upgrade -y" in dockerfile
     assert "apt-get clean && rm -rf /var/lib/apt/lists/*" in dockerfile
     assert "python -m pip install --no-cache-dir --require-hashes -r requirements.lock" in dockerfile
+
+
+def test_container_image_scan_retains_vulnerability_reports_and_sbom():
+    workflow = (ROOT / ".github" / "workflows" / "container-image-scan.yml").read_text(encoding="utf-8")
+    assert "format: json" in workflow
+    assert "output: trivy-results.json" in workflow
+    assert "anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c" in workflow
+    assert "format: cyclonedx-json" in workflow
+    assert "scopeforge-container-sbom.cyclonedx.json" in workflow
+    assert "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9" in workflow
+    assert "retention-days: 30" in workflow
+    assert "github.run_id" in workflow and "github.run_attempt" in workflow
+    assert "if: always()" in workflow
+    assert "security-events: write" in workflow
