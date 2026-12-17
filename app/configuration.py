@@ -12,7 +12,7 @@ _TRUE = {"1", "true", "yes", "on"}
 _FALSE = {"0", "false", "no", "off", ""}
 _PLACEHOLDER_SECRETS = {
     "changeme", "change-me", "secret", "password", "your-secret-here",
-    "replace-me", "replace_this", "example-token",
+    "replace-me", "replace_this", "example-token", "your-token-here", "your-api-token",
 }
 
 
@@ -90,7 +90,7 @@ def validate_configuration(source=None):
         errors.append("Production requires an HTTPS SCOPEFORGE_PUBLIC_URL or SCOPEFORGE_COOKIE_SECURE=true.")
 
     forwarded = _env(env, "FORWARDED_ALLOW_IPS", "127.0.0.1")
-    if deployment_env == "production" and forwarded == "*":
+    if deployment_env == "production" and "*" in {part.strip() for part in forwarded.split(",")}:
         errors.append("FORWARDED_ALLOW_IPS must not be '*' in production; trust only the exact proxy address or CIDR.")
 
     smtp_host = _env(env, "SCOPEFORGE_SMTP_HOST")
