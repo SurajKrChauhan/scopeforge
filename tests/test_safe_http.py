@@ -50,3 +50,15 @@ def test_fetch_rejects_mixed_dns_answers_before_connecting(monkeypatch):
 def test_fetch_rejects_multicast_ip_literal(monkeypatch):
     with pytest.raises(ValueError):
         fetch_public_https_sync("https://224.0.0.1/")
+
+
+
+@pytest.mark.parametrize("address", [
+    "64:ff9b::a9fe:a9fe",
+    "64:ff9b:1::a9fe:a9fe",
+    "2002:a9fe:a9fe::1",
+    "2001::1",
+])
+def test_fetch_rejects_ipv6_transition_addresses(address):
+    with pytest.raises(ValueError):
+        fetch_public_https_sync(f"https://[{address}]/")
