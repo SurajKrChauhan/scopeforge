@@ -101,3 +101,10 @@ Before use:
 - HSTS is enabled in the example. Use it only after HTTPS is fully operational for the hostname; do not add `includeSubDomains` or preload until every affected subdomain is HTTPS-ready.
 
 The automated test checks that the reference file retains its baseline directives. It does not parse Nginx syntax, inspect a live certificate, prove the deployed proxy uses this file, or perform an external TLS scan. Run `nginx -t` after adapting the file and verify the actual staging deployment.
+
+
+## Container image vulnerability scanning
+
+The `Container Image Vulnerability Scan` workflow builds the application image locally for pushes, pull requests, a weekly schedule, and manual runs. Trivy checks operating-system packages and installed application libraries, creates a SARIF report for GitHub code scanning, and fails the job when fixable HIGH or CRITICAL findings are present. Unfixed findings are reported according to scanner output but do not block this initial gate; review them and track remediation rather than treating them as safe.
+
+The scan uses a pinned GitHub Action and a pinned Trivy version. It does not publish the image, deploy it, or replace the Python dependency audit and release SBOM. Review findings in the repository's Security / code scanning area and rebuild after updating affected base images or dependencies.
