@@ -1,4 +1,10 @@
 from fastapi.testclient import TestClient
+from itertools import count
+
+_client_ips = count(1)
+
+def make_client(**kwargs):
+    return TestClient(app, client=(f"192.0.2.{next(_client_ips)}", 1234), **kwargs)
 import pytest
 
 from app import database
@@ -19,7 +25,7 @@ from app.main import app
 
 def test_account_registration_login_profile_and_logout(tmp_path, monkeypatch):
     monkeypatch.setenv("SCOPEFORGE_DATABASE_PATH", str(tmp_path / "accounts.sqlite3"))
-    client = TestClient(app)
+    client = make_client()
 
     registered = client.post(
         "/api/v1/auth/register",
@@ -328,7 +334,7 @@ def test_session_management_prevents_cross_account_revocation_and_revoke_others_
 
 def test_browser_login_uses_httponly_cookie_and_csrf_protection(tmp_path, monkeypatch):
     monkeypatch.setenv("SCOPEFORGE_DATABASE_PATH", str(tmp_path / "cookie-session.sqlite3"))
-    client = TestClient(app, base_url="http://testserver", client=("192.0.2.250", 1234))
+    client = make_client(base_url="http://testserver", client=("192.0.2.250", 1234))
     password = "a-very-long-test-password-123"
     assert client.post("/api/v1/auth/register", json={
         "username": "cookie_user", "email": "cookie@example.com", "password": password,
@@ -410,7 +416,7 @@ def test_account_export_contains_only_safe_profile_and_activity_data(tmp_path, m
     serialized = str(payload).lower()
     for secret in ("password_hash", "token_hash", "access_token", "csrf_token", "export@example.com".replace("@", "")):
         assert secret not in serialized
-    assert client.get("/api/v1/auth/export").status_code == 401
+    assert make_client().get("/api/v1/auth/export").status_code == 401
 
 
 def test_account_deletion_requires_password_and_removes_cascaded_data(tmp_path, monkeypatch):
