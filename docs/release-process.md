@@ -18,7 +18,9 @@ The test suite includes release-metadata regression checks for the application v
 
 A tag push matching `v*` starts `.github/workflows/release-validation.yml`. It rejects non-semantic tags, requires the tag version to match `app/version.py`, and requires a matching `## [X.Y.Z]` section in `CHANGELOG.md`. It then runs the test suite, JavaScript syntax checks, the Python dependency audit, Docker Compose validation, a version-labelled image build, and container liveness/readiness smoke checks. A tag is not considered validated until this workflow succeeds.
 
-This workflow validates a release candidate only. It does not publish a container image, create a GitHub Release, deploy production, or run a live external security assessment.
+After the container smoke test, the workflow packages a Git-tracked source archive, a compressed Docker image archive, and a CycloneDX JSON SBOM for the Python requirements. It generates and verifies SHA-256 checksums for all three files, rejects secret/local-state path patterns in the source archive, and uploads the files as a 30-day GitHub Actions artifact. The SBOM describes Python requirements; it is not a complete operating-system/container SBOM.
+
+This workflow validates and stores a release candidate only. It does not publish a container image to a registry, create a GitHub Release, deploy production, or run a live external security assessment. Artifacts are retained by GitHub Actions for 30 days.
 
 ## Publishing
 
