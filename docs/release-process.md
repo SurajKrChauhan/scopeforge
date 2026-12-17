@@ -14,6 +14,12 @@ ScopeForge is currently at development version `0.9.0`. A stable `1.0.0` release
 
 The test suite includes release-metadata regression checks for the application version, Dockerfile default, changelog and release checklist. CI derives the Docker build argument from `app.version` rather than a separately hard-coded version, then verifies the resulting OCI label.
 
+## Tagged release validation
+
+A tag push matching `v*` starts `.github/workflows/release-validation.yml`. It rejects non-semantic tags, requires the tag version to match `app/version.py`, and requires a matching `## [X.Y.Z]` section in `CHANGELOG.md`. It then runs the test suite, JavaScript syntax checks, the Python dependency audit, Docker Compose validation, a version-labelled image build, and container liveness/readiness smoke checks. A tag is not considered validated until this workflow succeeds.
+
+This workflow validates a release candidate only. It does not publish a container image, create a GitHub Release, deploy production, or run a live external security assessment.
+
 ## Publishing
 
 After the release commit is merged and all required checks pass:
