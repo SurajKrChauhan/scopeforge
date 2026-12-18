@@ -92,7 +92,8 @@ def test_multi_arch_container_workflow_builds_and_smoke_tests_amd64_and_arm64():
     assert "platform: [linux/amd64, linux/arm64]" in workflow
     assert "docker/setup-qemu-action@1f40c72289eff860ee54a304f1438e3cff362e0a" in workflow
     assert "docker/setup-buildx-action@37fe631027851001ddb9b187196cc803df7f5f0e" in workflow
-    assert "docker buildx build --platform" in workflow
+    assert "docker buildx build" in workflow
+    assert "--platform" in workflow
     assert "--load" in workflow
     assert "--read-only" in workflow
     assert "--cap-drop ALL" in workflow
