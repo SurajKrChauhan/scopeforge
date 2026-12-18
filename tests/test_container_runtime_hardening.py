@@ -53,7 +53,9 @@ def test_container_image_vulnerability_workflow_builds_scans_and_gates_findings(
 
 def test_dockerfile_applies_os_security_updates_before_app_installation():
     dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
-    assert "apk upgrade --no-cache" in dockerfile
+    assert "apk update && apk upgrade --no-cache" in dockerfile
+    assert "busybox>=1.38.0-r12" in dockerfile
+    assert "sqlite-libs>=3.54.1-r1" in dockerfile
     assert "python -m pip install --no-cache-dir --require-hashes -r requirements.lock" in dockerfile
 
 
