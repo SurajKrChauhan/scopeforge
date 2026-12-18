@@ -1,4 +1,4 @@
-FROM python:3.11-alpine3.25
+FROM python:3.11-alpine3.25@sha256:da73c58e91dea2af2e5c9a8f0273ccfe8d707aa69efc76b3329e4e0c29f322c7
 ARG SCOPEFORGE_VERSION=0.9.0
 ARG SCOPEFORGE_REVISION=unknown
 LABEL org.opencontainers.image.title="ScopeForge" \
