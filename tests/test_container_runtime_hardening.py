@@ -32,7 +32,14 @@ def test_container_image_vulnerability_workflow_builds_scans_and_gates_findings(
     assert "pull_request:" in workflow
     assert "schedule:" in workflow
     assert "workflow_dispatch:" in workflow
-    assert "arch: [amd64, arm64]" in workflow\n    assert "docker/setup-qemu-action@1f40c72289eff860ee54a304f1438e3cff362e0a" in workflow\n    assert "docker/setup-buildx-action@37fe631027851001ddb9b187196cc803df7f5f0e" in workflow\n    assert "docker buildx build" in workflow\n    assert "--platform \\"linux/${{ matrix.arch }}\\"" in workflow\n    assert "Verify image architecture" in workflow\n    assert "architecture=linux/" in workflow\n    assert "matrix.arch" in workflow
+    assert "arch: [amd64, arm64]" in workflow
+    assert "docker/setup-qemu-action@1f40c72289eff860ee54a304f1438e3cff362e0a" in workflow
+    assert "docker/setup-buildx-action@37fe631027851001ddb9b187196cc803df7f5f0e" in workflow
+    assert "docker buildx build" in workflow
+    assert '--platform "linux/${{ matrix.arch }}"' in workflow
+    assert "Verify image architecture" in workflow
+    assert "architecture=linux/" in workflow
+    assert "matrix.arch" in workflow
     assert "aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25" in workflow
     assert "version: v0.69.3" in workflow
     assert "format: sarif" in workflow
@@ -43,7 +50,6 @@ def test_container_image_vulnerability_workflow_builds_scans_and_gates_findings(
     assert "trivy image" in workflow
     assert "--exit-code 1" in workflow
     assert "security-events: write" in workflow
-
 
 def test_dockerfile_applies_os_security_updates_before_app_installation():
     dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
