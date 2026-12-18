@@ -214,3 +214,14 @@ A feature is complete only after implementation, automated tests, and documentat
 - [ ] Reassess Debian HIGH findings if the Debian base image remains in use.
 
 - [ ] Resolve the latest ARM64 Alpine scan gate: BusyBox CVE-2026-124747 and SQLite CVE-2026-119586 remain HIGH in the image scanned by run 50343252039; retain the blocking gate and update the pinned base/package source before rescanning.
+
+
+### Multi-architecture base-image evaluation update
+- [x] Evaluate an isolated Amazon Linux 2023 + Python 3.11 candidate on AMD64 and ARM64.
+- [x] Verify non-root, read-only-root, tmpfs write access, dropped capabilities, no-new-privileges and health checks on both architectures.
+- [x] Scan both exact candidate images with Trivy v0.69.3: zero OS and Python package vulnerability records on AMD64 and ARM64 in the recorded run 50360386855.
+- [x] Retain per-architecture Trivy reports and CycloneDX SBOMs (artifacts 17254933897 and 17254209683).
+- [ ] Complete authorized staging deployment, compatibility, persistence, backup/restore and operational acceptance for the Amazon Linux candidate.
+- [ ] Obtain explicit operator approval before changing the production Dockerfile, merging PR #10 or promoting the image.
+
+Latest production-image scan run 50360387102 still fails its Alpine ARM64 HIGH/CRITICAL gate; this is separate from the successful Amazon Linux evaluation. Keep the gate enabled and retain the Alpine findings as unresolved until a fresh exact-image scan passes.
