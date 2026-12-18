@@ -226,3 +226,13 @@ A feature is complete only after implementation, automated tests, and documentat
 - [ ] Obtain explicit operator approval before changing the production Dockerfile, merging PR #10 or promoting the image.
 
 Latest production-image scan run 50364307320 still fails its Alpine ARM64 HIGH/CRITICAL gate (BusyBox CVE-2026-124747 and SQLite CVE-2026-119586); AMD64 passes. This is separate from the successful Amazon Linux evaluation. Keep the gate enabled and retain the Alpine findings as unresolved until a fresh exact-image scan passes. See [container vulnerability triage](container-vulnerability-triage.md) for exact evidence.
+
+
+## Latest container candidate verification (2026-12-18)
+- [x] Recheck all workflows on PR #10 head `ba45a1af9d91429dbd0df777618ae71cc2f25a58`; Tests, Security, multi-architecture compatibility, Alpine package diagnostic, Debian evaluation and Amazon Linux evaluation completed successfully.
+- [x] Confirm the exact production-image scan still fails only on Alpine ARM64 fixable HIGH findings; AMD64 passes.
+- [x] Confirm both tested pinned Alpine ARM64 candidates still expose BusyBox `1.38.0-r9` and SQLite `3.54.1-r0` with no newer APK repository candidate.
+- [x] Record the latest exact-run evidence in [container vulnerability triage](container-vulnerability-triage.md).
+- [ ] Run the documented Amazon Linux 2023 staging acceptance checklist in an operator-authorized staging environment; CI evaluation is not a staging deployment.
+- [ ] Repeat vulnerability scanning against the exact image digest selected for staging and retain the reports/SBOM.
+- [ ] Obtain explicit operator sign-off before changing the production Dockerfile, merging PR #10, or promoting/releasing an image.
