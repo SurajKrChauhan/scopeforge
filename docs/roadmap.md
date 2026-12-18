@@ -242,3 +242,15 @@ Latest production-image scan run 50364307320 still fails its Alpine ARM64 HIGH/C
 - [x] Add a manually triggered, HTTPS-only, non-invasive staging smoke workflow for health, persistent-storage readiness, security headers/HSTS and unauthenticated protected-API rejection.
 - [x] Document the workflow's exact scope and limitations in the Amazon Linux staging acceptance checklist.
 - [ ] Run the preflight against an operator-authorized staging origin and complete the remaining manual acceptance checklist.
+
+
+## Latest container verification follow-up (2026-12-18)
+- [x] Recheck PR #10 head `b43c5e10f2082c7e86d5eb1bd2f9f4e1564fe8ea`: Tests, Security and multi-architecture runtime compatibility passed.
+- [x] Confirm the Amazon Linux 2023 evaluation passed on AMD64 and ARM64, including hardened runtime checks and the blocking fixable HIGH/CRITICAL scan gate (run 50370456489; evidence artifacts 17259836744 and 17260622546).
+- [x] Confirm the production-image scan remains blocked on Alpine ARM64 (run 50370456632); the same BusyBox CVE-2026-124747 and SQLite CVE-2026-119586 findings remain. AMD64 passed.
+- [x] Record exact run IDs, candidate digest, artifacts and remaining blockers in [container vulnerability triage](container-vulnerability-triage.md).
+- [ ] Obtain an operator-authorized staging origin and perform the documented HTTPS preflight.
+- [ ] Complete the full Amazon Linux staging acceptance checklist, including image digest verification, authentication/CSRF, SMTP, persistence, backup/restore, compatibility, monitoring and rollback.
+- [ ] Repeat the vulnerability scan against the exact staging image digest and obtain written operator sign-off before proposing any production Dockerfile change or merging PR #10.
+
+The Amazon Linux result is an evaluation-only point-in-time result; it does not mean staging or production deployment has occurred. Keep PR #10 draft and do not weaken the Alpine vulnerability gate.
