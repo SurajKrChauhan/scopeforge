@@ -207,6 +207,8 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Build the container image in CI and scan OS/application-library vulnerabilities on pull requests, main-branch pushes, weekly schedule and manual dispatch
 - [x] Upload Trivy SARIF findings to GitHub code scanning and fail CI for fixable HIGH/CRITICAL findings
 - [x] Retain per-run Trivy SARIF/JSON reports and a CycloneDX SBOM for the exact built image as uniquely named 30-day CI artifacts; validate report structure and record commit/run metadata
-- [x] Review the retained scan evidence and remove the fixed-vulnerable build-only pip installer from the runtime image (Debian HIGH findings had no fixed versions in the recorded snapshot; keep tracking and rescan).
-- [x] Rebuild and rescan: verify the pip installer is absent from the final image and confirm container smoke checks pass.
-- [ ] Reassess Debian HIGH findings when fixed package versions or a validated updated official base-image digest become available.
+- [x] Review the Debian scan evidence and remove the fixed-vulnerable build-only pip installer from the runtime image.
+- [x] Rebuild and rescan the Debian image; verify pip is absent and container smoke checks pass.
+- [x] Evaluate a pinned official Python 3.11 Alpine 3.25 runtime in draft PR #10; its recorded Trivy scan reports zero OS and Python package findings.
+- [ ] Complete Alpine musl/wheel compatibility, runtime security and authorized staging validation before deciding whether to replace the Debian base image.
+- [ ] Reassess Debian HIGH findings if the Debian base image remains in use.
