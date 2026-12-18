@@ -115,7 +115,11 @@ def test_alpine_arm64_package_diagnostic_compares_pinned_python_bases():
     assert "workflow_dispatch:" in workflow
     assert "python:3.11-alpine3.25@sha256:" in workflow
     assert "arm64v8/python:3.11-alpine3.25@sha256:" in workflow
+    assert "docker/setup-qemu-action@1f40c72289eff860ee54a304f1438e3cff362e0a" in workflow
     assert "docker pull --platform linux/arm64" in workflow
+    assert "docker run --rm --platform linux/arm64 --entrypoint uname" in workflow
+    assert 'test "$actual" = "aarch64"' in workflow
+    assert "6613e2986ed2a8d79b8b17027fc27c4b7e0a1990a2f9c506a76bfc954f7839eb" in workflow
     assert "apk policy busybox busybox-binsh ssl_client sqlite-libs" in workflow
     assert "apk upgrade --no-cache" in workflow
     assert "apk info -v busybox busybox-binsh ssl_client sqlite-libs" in workflow
