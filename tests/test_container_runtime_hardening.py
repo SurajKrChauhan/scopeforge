@@ -122,6 +122,6 @@ def test_alpine_arm64_package_diagnostic_compares_pinned_python_bases():
     assert "6613e2986ed2a8d79b8b17027fc27c4b7e0a1990a2f9c506a76bfc954f7839eb" in workflow
     assert "apk policy busybox busybox-binsh ssl_client sqlite-libs" in workflow
     assert "apk upgrade --no-cache" in workflow
-    assert "apk info -v busybox busybox-binsh ssl_client sqlite-libs" in workflow
-    assert "test \"$actual\" = \"linux/arm64\"" in workflow
+    assert "apk list --installed busybox busybox-binsh ssl_client sqlite-libs" in workflow
+    assert 'test "$actual" = "aarch64"' in workflow
     assert "trivy" not in workflow.lower()
