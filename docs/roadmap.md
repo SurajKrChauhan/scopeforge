@@ -225,4 +225,4 @@ A feature is complete only after implementation, automated tests, and documentat
 - [ ] Complete authorized staging deployment, compatibility, persistence, backup/restore and operational acceptance for the Amazon Linux candidate.
 - [ ] Obtain explicit operator approval before changing the production Dockerfile, merging PR #10 or promoting the image.
 
-Latest production-image scan run 50360387102 still fails its Alpine ARM64 HIGH/CRITICAL gate; this is separate from the successful Amazon Linux evaluation. Keep the gate enabled and retain the Alpine findings as unresolved until a fresh exact-image scan passes.
+Latest production-image scan run 50364307320 still fails its Alpine ARM64 HIGH/CRITICAL gate (BusyBox CVE-2026-124747 and SQLite CVE-2026-119586); AMD64 passes. This is separate from the successful Amazon Linux evaluation. Keep the gate enabled and retain the Alpine findings as unresolved until a fresh exact-image scan passes. See [container vulnerability triage](container-vulnerability-triage.md) for exact evidence.
