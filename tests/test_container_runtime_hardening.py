@@ -71,3 +71,14 @@ def test_container_image_scan_retains_vulnerability_reports_and_sbom():
     assert "github.run_id" in workflow and "github.run_attempt" in workflow
     assert "if: always()" in workflow
     assert "security-events: write" in workflow
+
+
+def test_container_smoke_workflow_checks_alpine_runtime_security_boundary():
+    workflow = (ROOT / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
+    assert "os.getuid() != 0" in workflow
+    assert "os.getgid() != 0" in workflow
+    assert "find_spec('pip') is None" in workflow
+    assert "pathlib.Path('/app/data/.runtime-smoke')" in workflow
+    assert "pathlib.Path('/tmp/.runtime-smoke')" in workflow
+    assert "HostConfig.CapDrop" in workflow
+    assert "no-new-privileges:true" in workflow
