@@ -57,4 +57,7 @@ jobs:
           done
           if [ "$healthy" -ne 1 ]; then docker logs "$container_name"; echo "Container did not become healthy within 30 seconds."; exit 1; fi
           docker exec "$container_name" python -c "from urllib.request import urlopen; assert urlopen('http://127.0.0.1:8000/health', timeout=3).status == 200"
+          docker exec "$container_name" python -c "import importlib.util, os, pathlib; assert os.getuid() != 0; assert os.getgid() != 0; assert importlib.util.find_spec('pip') is None; pathlib.Path('/app/data/.runtime-smoke').write_text('ok'); pathlib.Path('/tmp/.runtime-smoke').write_text('ok')"
+          docker inspect --format '{{json .HostConfig.CapDrop}}' "$container_name" | grep -F '"ALL"'
+          docker inspect --format '{{json .HostConfig.SecurityOpt}}' "$container_name" | grep -F 'no-new-privileges:true'
 
