@@ -32,7 +32,7 @@ def test_container_image_vulnerability_workflow_builds_scans_and_gates_findings(
     assert "pull_request:" in workflow
     assert "schedule:" in workflow
     assert "workflow_dispatch:" in workflow
-    assert "docker build --tag scopeforge:ci" in workflow
+    assert "arch: [amd64, arm64]" in workflow\n    assert "docker/setup-qemu-action@1f40c72289eff860ee54a304f1438e3cff362e0a" in workflow\n    assert "docker/setup-buildx-action@37fe631027851001ddb9b187196cc803df7f5f0e" in workflow\n    assert "docker buildx build" in workflow\n    assert "--platform \\"linux/${{ matrix.arch }}\\"" in workflow\n    assert "Verify image architecture" in workflow\n    assert "architecture=linux/" in workflow\n    assert "matrix.arch" in workflow
     assert "aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25" in workflow
     assert "version: v0.69.3" in workflow
     assert "format: sarif" in workflow
