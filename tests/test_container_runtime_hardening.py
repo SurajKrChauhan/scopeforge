@@ -78,6 +78,9 @@ def test_container_smoke_workflow_checks_alpine_runtime_security_boundary():
     assert "os.getuid() != 0" in workflow
     assert "os.getgid() != 0" in workflow
     assert "find_spec('pip') is None" in workflow
+    assert 'scopeforge_uid="$(docker run --rm --entrypoint id scopeforge:ci -u scopeforge)"' in workflow
+    assert 'scopeforge_gid="$(docker run --rm --entrypoint id scopeforge:ci -g scopeforge)"' in workflow
+    assert "uid=${scopeforge_uid},gid=${scopeforge_gid}" in workflow
     assert "pathlib.Path('/app/data/.runtime-smoke')" in workflow
     assert "pathlib.Path('/tmp/.runtime-smoke')" in workflow
     assert "HostConfig.CapDrop" in workflow
