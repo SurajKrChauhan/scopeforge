@@ -212,3 +212,5 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Evaluate a pinned official Python 3.11 Alpine 3.25 runtime in draft PR #10; its recorded Trivy scan reports zero OS and Python package findings.
 - [ ] Complete Alpine musl/wheel compatibility, runtime security and authorized staging validation before deciding whether to replace the Debian base image.
 - [ ] Reassess Debian HIGH findings if the Debian base image remains in use.
+
+- [ ] Resolve the latest ARM64 Alpine scan gate: BusyBox CVE-2026-124747 and SQLite CVE-2026-119586 remain HIGH in the image scanned by run 50343252039; retain the blocking gate and update the pinned base/package source before rescanning.
