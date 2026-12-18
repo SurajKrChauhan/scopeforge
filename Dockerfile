@@ -8,7 +8,8 @@ LABEL org.opencontainers.image.title="ScopeForge" \
       org.opencontainers.image.source="https://github.com/SurajKrChauhan/scopeforge"
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
-RUN apk upgrade --no-cache
+RUN apk update && apk upgrade --no-cache \
+    && apk add --no-cache 'busybox>=1.38.0-r12' 'sqlite-libs>=3.54.1-r1'
 RUN addgroup -S scopeforge && adduser -S -G scopeforge -h /app scopeforge && mkdir -p /app/data && chown scopeforge:scopeforge /app/data
 COPY requirements.lock .
 RUN python -m pip install --no-cache-dir --require-hashes -r requirements.lock \
