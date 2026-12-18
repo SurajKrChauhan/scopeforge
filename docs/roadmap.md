@@ -221,6 +221,7 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Verify non-root, read-only-root, tmpfs write access, dropped capabilities, no-new-privileges and health checks on both architectures.
 - [x] Scan both exact candidate images with Trivy v0.69.3: zero OS and Python package vulnerability records on AMD64 and ARM64 in the recorded run 50360386855.
 - [x] Retain per-architecture Trivy reports and CycloneDX SBOMs (artifacts 17254933897 and 17254209683).
+- [x] Document the operator-run Amazon Linux staging acceptance gates in [amazon-linux-staging-acceptance.md](amazon-linux-staging-acceptance.md).
 - [ ] Complete authorized staging deployment, compatibility, persistence, backup/restore and operational acceptance for the Amazon Linux candidate.
 - [ ] Obtain explicit operator approval before changing the production Dockerfile, merging PR #10 or promoting the image.
 
