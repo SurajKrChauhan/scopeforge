@@ -108,3 +108,16 @@ def test_multi_arch_container_workflow_builds_and_smoke_tests_amd64_and_arm64():
     assert "--cap-drop ALL" in workflow
     assert "no-new-privileges:true" in workflow
     assert "find_spec('pip') is None" in workflow
+
+
+def test_alpine_arm64_package_diagnostic_compares_pinned_python_bases():
+    workflow = (ROOT / ".github" / "workflows" / "alpine-arm64-package-diagnostic.yml").read_text(encoding="utf-8")
+    assert "workflow_dispatch:" in workflow
+    assert "python:3.11-alpine3.25@sha256:" in workflow
+    assert "arm64v8/python:3.11-alpine3.25@sha256:" in workflow
+    assert "docker pull --platform linux/arm64" in workflow
+    assert "apk policy busybox busybox-binsh ssl_client sqlite-libs" in workflow
+    assert "apk upgrade --no-cache" in workflow
+    assert "apk info -v busybox busybox-binsh ssl_client sqlite-libs" in workflow
+    assert "test \"$actual\" = \"linux/arm64\"" in workflow
+    assert "trivy" not in workflow.lower()
