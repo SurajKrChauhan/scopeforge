@@ -82,3 +82,16 @@ Record the following in the deployment change/ticket:
 - Penetration-test report and remediation status:
 - Rollback reference:
 - Operator approver and approval date:
+
+
+## Automated HTTPS staging preflight
+
+The manual GitHub Actions workflow `.github/workflows/staging-smoke.yml` provides a deliberately small, non-invasive preflight for an operator-authorized staging origin.
+
+1. In GitHub Actions, select **Authorized staging smoke check** and choose **Run workflow**.
+2. Supply only the staging HTTPS origin, such as `https://staging.example.com`. Do not include credentials, paths, query parameters or tokens.
+3. Review the run result and retain its URL in the staging evidence record.
+
+The workflow validates the HTTPS certificate, refuses redirects, and performs only three GET requests: `/health`, `/health/ready`, and unauthenticated `/api/v1/providers/status`. It expects live/readiness success, the expected browser security headers and HSTS, and HTTP 401 from the protected API. It does not submit forms, create accounts, send email, alter data, run scans against third parties, or deploy an image.
+
+A passing preflight is not full staging acceptance. It does not verify the running image digest or architecture, login/CSRF flows, SMTP delivery, backup/restore, performance, persistence across container recreation, or penetration-test findings. Complete the remaining operator checklist and record evidence separately. Use only a staging origin you own or are explicitly authorized to assess.
