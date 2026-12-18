@@ -125,3 +125,25 @@ def test_alpine_arm64_package_diagnostic_compares_pinned_python_bases():
     assert "apk list --installed busybox busybox-binsh ssl_client sqlite-libs" in workflow
     assert 'test "$actual" = "aarch64"' in workflow
     assert "trivy" not in workflow.lower()
+
+
+def test_debian_trixie_evaluation_is_isolated_and_scans_both_architectures():
+    workflow = (ROOT / ".github" / "workflows" / "debian-trixie-runtime-evaluation.yml").read_text(encoding="utf-8")
+    assert "workflow_dispatch:" in workflow
+    assert "arch: [amd64, arm64]" in workflow
+    assert "python:3.11-slim-trixie@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34" in workflow
+    assert "docker/setup-qemu-action@1f40c72289eff860ee54a304f1438e3cff362e0a" in workflow
+    assert "docker/setup-buildx-action@37fe631027851001ddb9b187196cc803df7f5f0e" in workflow
+    assert "Dockerfile.debian-evaluation" in workflow
+    assert "apt-get update && apt-get upgrade -y" in workflow
+    assert "groupadd --system scopeforge" in workflow
+    assert "apk " in workflow
+    assert "docker buildx build" in workflow
+    assert "--read-only" in workflow
+    assert "--cap-drop ALL" in workflow
+    assert "no-new-privileges:true" in workflow
+    assert "find_spec('pip') is None" in workflow
+    assert "aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25" in workflow
+    assert "version: v0.69.3" in workflow
+    assert "format: json" in workflow
+    assert "cyclonedx-json" in workflow
