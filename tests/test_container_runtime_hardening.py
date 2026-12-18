@@ -147,3 +147,31 @@ def test_debian_trixie_evaluation_is_isolated_and_scans_both_architectures():
     assert "version: v0.69.3" in workflow
     assert "format: json" in workflow
     assert "cyclonedx-json" in workflow
+
+
+def test_amazonlinux_2023_evaluation_uses_python311_on_both_architectures_and_scans():
+    workflow = (ROOT / ".github" / "workflows" / "amazonlinux-runtime-evaluation.yml").read_text(encoding="utf-8")
+    assert "workflow_dispatch:" in workflow
+    assert "arch: [amd64, arm64]" in workflow
+    assert "public.ecr.aws/amazonlinux/amazonlinux:2023" in workflow
+    assert "docker buildx imagetools inspect" in workflow
+    assert "sha256:[0-9a-f]{64}" in workflow
+    assert "BASE_IMAGE" in workflow
+    assert "FROM ${BASE_IMAGE} AS dependency-builder" in workflow
+    assert "FROM ${BASE_IMAGE} AS runtime" in workflow
+    assert "dnf -y upgrade" in workflow
+    assert "dnf -y install python3.11 python3.11-pip" in workflow
+    assert "dnf -y install python3.11 shadow-utils" in workflow
+    assert "python3.11 -m pip install --no-cache-dir --require-hashes --prefix=/install" in workflow
+    assert "COPY --from=dependency-builder /install/ /usr/local/" in workflow
+    assert "find_spec('pip') is None" in workflow
+    assert "sys.version_info[:2] == (3, 11)" in workflow
+    assert "--read-only" in workflow
+    assert "--cap-drop ALL" in workflow
+    assert "no-new-privileges:true" in workflow
+    assert "aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25" in workflow
+    assert "version: v0.69.3" in workflow
+    assert "format: json" in workflow
+    assert "cyclonedx-json" in workflow
+    assert "ignore-unfixed" in workflow
+    assert "--exit-code 1" in workflow
