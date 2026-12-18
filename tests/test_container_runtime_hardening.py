@@ -85,3 +85,16 @@ def test_container_smoke_workflow_checks_alpine_runtime_security_boundary():
     assert "pathlib.Path('/tmp/.runtime-smoke')" in workflow
     assert "HostConfig.CapDrop" in workflow
     assert "no-new-privileges:true" in workflow
+
+
+def test_multi_arch_container_workflow_builds_and_smoke_tests_amd64_and_arm64():
+    workflow = (ROOT / ".github" / "workflows" / "container-multiarch.yml").read_text(encoding="utf-8")
+    assert "platform: [linux/amd64, linux/arm64]" in workflow
+    assert "docker/setup-qemu-action@1f40c72289eff860ee54a304f1438e3cff362e0a" in workflow
+    assert "docker/setup-buildx-action@37fe631027851001ddb9b187196cc803df7f5f0e" in workflow
+    assert "docker buildx build --platform" in workflow
+    assert "--load" in workflow
+    assert "--read-only" in workflow
+    assert "--cap-drop ALL" in workflow
+    assert "no-new-privileges:true" in workflow
+    assert "find_spec('pip') is None" in workflow
