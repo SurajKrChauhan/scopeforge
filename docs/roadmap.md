@@ -236,3 +236,9 @@ Latest production-image scan run 50364307320 still fails its Alpine ARM64 HIGH/C
 - [ ] Run the documented Amazon Linux 2023 staging acceptance checklist in an operator-authorized staging environment; CI evaluation is not a staging deployment.
 - [ ] Repeat vulnerability scanning against the exact image digest selected for staging and retain the reports/SBOM.
 - [ ] Obtain explicit operator sign-off before changing the production Dockerfile, merging PR #10, or promoting/releasing an image.
+
+
+## Staging preflight automation
+- [x] Add a manually triggered, HTTPS-only, non-invasive staging smoke workflow for health, persistent-storage readiness, security headers/HSTS and unauthenticated protected-API rejection.
+- [x] Document the workflow's exact scope and limitations in the Amazon Linux staging acceptance checklist.
+- [ ] Run the preflight against an operator-authorized staging origin and complete the remaining manual acceptance checklist.
