@@ -1,0 +1,212 @@
+name: Amazon Linux 2023 Python 3.11 runtime evaluation
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  evaluate-amazonlinux:
+    name: Evaluate Amazon Linux 2023 linux/${{ matrix.arch }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@1f40c72289eff860ee54a304f1438e3cff362e0a
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@37fe631027851001ddb9b187196cc803df7f5f0e
+
+      - name: Resolve and record immutable Amazon Linux base digest
+        id: base
+        shell: bash
+        run: |
+          set -euo pipefail
+          base_tag="public.ecr.aws/amazonlinux/amazonlinux:2023"
+          docker buildx imagetools inspect "$base_tag" | tee amazonlinux-base-manifest.txt
+          digest="$(awk '/^Digest:/ {print $2; exit}' amazonlinux-base-manifest.txt)"
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          echo "image=${base_tag}@${digest}" >> "$GITHUB_OUTPUT"
+          echo "Resolved base: ${base_tag}@${digest}"
+
+      - name: Generate isolated multi-stage evaluation Dockerfile
+        env:
+          BASE_IMAGE: ${{ steps.base.outputs.image }}
+        run: |
+          set -euo pipefail
+          cat > Dockerfile.amazonlinux-evaluation <<'DOCKERFILE'
+          ARG BASE_IMAGE
+          FROM ${BASE_IMAGE} AS dependency-builder
+          ARG SCOPEFORGE_VERSION=0.9.0
+          ARG SCOPEFORGE_REVISION=unknown
+          WORKDIR /build
+          RUN dnf -y upgrade && dnf -y install python3.11 python3.11-pip && dnf clean all && rm -rf /var/cache/dnf
+          COPY requirements.lock .
+          RUN python3.11 -m pip install --no-cache-dir --require-hashes --prefix=/install -r requirements.lock
+
+          FROM ${BASE_IMAGE} AS runtime
+          ARG SCOPEFORGE_VERSION=0.9.0
+          ARG SCOPEFORGE_REVISION=unknown
+          LABEL org.opencontainers.image.title="ScopeForge" \
+                org.opencontainers.image.version="${SCOPEFORGE_VERSION}" \
+                org.opencontainers.image.revision="${SCOPEFORGE_REVISION}" \
+                org.opencontainers.image.licenses="Apache-2.0" \
+                org.opencontainers.image.source="https://github.com/SurajKrChauhan/scopeforge"
+          ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+          WORKDIR /app
+          RUN dnf -y upgrade && dnf -y install python3.11 shadow-utils && dnf clean all && rm -rf /var/cache/dnf \
+              && groupadd --system scopeforge \
+              && useradd --system --gid scopeforge --home-dir /app --no-create-home scopeforge \
+              && mkdir -p /app/data \
+              && chown scopeforge:scopeforge /app/data
+          COPY --from=dependency-builder /install/ /usr/local/
+          COPY app ./app
+          USER scopeforge
+          EXPOSE 8000
+          HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 CMD python3.11 -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"
+          CMD ["python3.11","-m","uvicorn","app.main:app","--host","0.0.0.0","--port","8000"]
+          DOCKERFILE
+          grep -Fq 'FROM ${BASE_IMAGE} AS dependency-builder' Dockerfile.amazonlinux-evaluation
+          grep -Fq 'FROM ${BASE_IMAGE} AS runtime' Dockerfile.amazonlinux-evaluation
+          grep -Fq 'python3.11 -m pip install --no-cache-dir --require-hashes' Dockerfile.amazonlinux-evaluation
+          grep -Fq 'dnf -y install python3.11 shadow-utils' Dockerfile.amazonlinux-evaluation
+
+      - name: Build target architecture image
+        env:
+          TARGET_ARCH: ${{ matrix.arch }}
+          BASE_IMAGE: ${{ steps.base.outputs.image }}
+        run: |
+          set -euo pipefail
+          docker buildx build \
+            --platform "linux/${TARGET_ARCH}" \
+            --load \
+            --file Dockerfile.amazonlinux-evaluation \
+            --build-arg "BASE_IMAGE=${BASE_IMAGE}" \
+            --build-arg "SCOPEFORGE_REVISION=$GITHUB_SHA" \
+            --tag scopeforge:amazonlinux-evaluation .
+
+      - name: Verify architecture and hardened runtime
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(docker image inspect scopeforge:amazonlinux-evaluation --format '{{.Os}}/{{.Architecture}}')"
+          test "$actual" = "linux/$EXPECTED_ARCH"
+          uid="$(docker run --rm --entrypoint id scopeforge:amazonlinux-evaluation -u scopeforge)"
+          gid="$(docker run --rm --entrypoint id scopeforge:amazonlinux-evaluation -g scopeforge)"
+          test "$uid" -gt 0
+          test "$gid" -gt 0
+          name="scopeforge-amazonlinux-evaluation"
+          cleanup() { docker rm -f "$name" >/dev/null 2>&1 || true; }
+          trap cleanup EXIT
+          docker run --detach --name "$name" \
+            --read-only \
+            --tmpfs /tmp:rw,noexec,nosuid,size=16m \
+            --tmpfs "/app/data:rw,noexec,nosuid,size=16m,uid=${uid},gid=${gid}" \
+            --cap-drop ALL \
+            --security-opt no-new-privileges:true \
+            -p 127.0.0.1:18000:8000 \
+            scopeforge:amazonlinux-evaluation
+          healthy=0
+          for attempt in $(seq 1 45); do
+            state="$(docker inspect --format '{{.State.Health.Status}}' "$name")"
+            if [ "$state" = healthy ]; then healthy=1; break; fi
+            if [ "$state" = unhealthy ]; then docker logs "$name"; exit 1; fi
+            sleep 1
+          done
+          if [ "$healthy" -ne 1 ]; then docker logs "$name"; echo "Container did not become healthy within 45 seconds."; exit 1; fi
+          curl --fail --silent http://127.0.0.1:18000/health >/dev/null
+          docker exec "$name" python3.11 -c "import importlib.util, os, pathlib, sys; assert sys.version_info[:2] == (3, 11); assert os.getuid() > 0; assert os.getgid() > 0; assert importlib.util.find_spec('pip') is None; pathlib.Path('/app/data/.smoke').write_text('ok'); pathlib.Path('/tmp/.smoke').write_text('ok')"
+          docker inspect --format '{{json .HostConfig.CapDrop}}' "$name" | grep -F '"ALL"'
+          docker inspect --format '{{json .HostConfig.SecurityOpt}}' "$name" | grep -F 'no-new-privileges:true'
+
+      - name: Scan image and create SARIF report
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: scopeforge:amazonlinux-evaluation
+          format: sarif
+          output: trivy-amazonlinux.sarif
+          vuln-type: os,library
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "0"
+          version: v0.69.3
+
+      - name: Generate complete vulnerability report
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: scopeforge:amazonlinux-evaluation
+          format: json
+          output: trivy-amazonlinux.json
+          vuln-type: os,library
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+          version: v0.69.3
+
+      - name: Generate CycloneDX SBOM
+        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c
+        with:
+          image: scopeforge:amazonlinux-evaluation
+          format: cyclonedx-json
+          output-file: scopeforge-amazonlinux-evaluation.cyclonedx.json
+          upload-artifact: false
+
+      - name: Record base and scan metadata
+        if: always()
+        env:
+          BASE_IMAGE: ${{ steps.base.outputs.image }}
+          TARGET_ARCH: ${{ matrix.arch }}
+        run: |
+          {
+            echo "repository=$GITHUB_REPOSITORY"
+            echo "commit=$GITHUB_SHA"
+            echo "run_id=$GITHUB_RUN_ID"
+            echo "architecture=linux/$TARGET_ARCH"
+            echo "base_image=$BASE_IMAGE"
+            echo "scanner=Trivy v0.69.3"
+          } > scan-metadata.txt
+          docker image inspect scopeforge:amazonlinux-evaluation --format '{{json .Config.Labels}}' > image-labels.json 2>/dev/null || true
+
+      - name: Upload evaluation evidence
+        if: always() && (hashFiles('trivy-amazonlinux.json') != '' || hashFiles('scopeforge-amazonlinux-evaluation.cyclonedx.json') != '')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: scopeforge-amazonlinux-evaluation-${{ github.run_id }}-attempt-${{ github.run_attempt }}-${{ matrix.arch }}
+          path: |
+            amazonlinux-base-manifest.txt
+            scan-metadata.txt
+            image-labels.json
+            trivy-amazonlinux.sarif
+            trivy-amazonlinux.json
+            scopeforge-amazonlinux-evaluation.cyclonedx.json
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload SARIF to code scanning
+        if: always() && hashFiles('trivy-amazonlinux.sarif') != ''
+        uses: github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063
+        with:
+          sarif_file: trivy-amazonlinux.sarif
+          category: amazonlinux-image-${{ matrix.arch }}
+
+      - name: Fail on fixable high or critical vulnerabilities
+        if: success()
+        run: |
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:0.69.3 image \
+            --exit-code 1 \
+            --ignore-unfixed \
+            --severity CRITICAL,HIGH \
+            --vuln-type os,library \
+            scopeforge:amazonlinux-evaluation
