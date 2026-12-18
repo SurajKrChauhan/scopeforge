@@ -254,3 +254,10 @@ Latest production-image scan run 50364307320 still fails its Alpine ARM64 HIGH/C
 - [ ] Repeat the vulnerability scan against the exact staging image digest and obtain written operator sign-off before proposing any production Dockerfile change or merging PR #10.
 
 The Amazon Linux result is an evaluation-only point-in-time result; it does not mean staging or production deployment has occurred. Keep PR #10 draft and do not weaken the Alpine vulnerability gate.
+
+
+### Repeat ARM64 scan blocker — 2026-12-18
+- [x] Investigate the single failed workflow on PR head `b6b9ce7`: Container Image Vulnerability Scan run `50373287892`.
+- [x] Confirm AMD64 scan passed and ARM64 failed only at the fixable HIGH/CRITICAL gate; record the repeat BusyBox and SQLite CVEs in [container vulnerability triage](container-vulnerability-triage.md).
+- [ ] Resolve the ARM64 base/package availability issue with a verifiably patched image, then rerun the unchanged blocking scan on both architectures.
+- [ ] Keep Amazon Linux as evaluation-only until operator-authorized staging acceptance and exact-digest verification are complete.
