@@ -45,11 +45,11 @@ jobs:
             echo "=== Configured repositories ==="
             cat /etc/apk/repositories
             echo "=== Installed package versions before upgrade ==="
-            apk info -v busybox busybox-binsh ssl_client sqlite-libs || true
+            apk list --installed busybox busybox-binsh ssl_client sqlite-libs || true
             echo "=== Repository candidates ==="
             apk update
             apk policy busybox busybox-binsh ssl_client sqlite-libs
             echo "=== Package versions after upgrade ==="
             apk upgrade --no-cache
-            apk info -v busybox busybox-binsh ssl_client sqlite-libs
+            apk list --installed busybox busybox-binsh ssl_client sqlite-libs
           '
