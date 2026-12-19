@@ -270,3 +270,13 @@ The Amazon Linux result is an evaluation-only point-in-time result; it does not 
 - [ ] Do not repeat the same Alpine v3.25 upgrade experiment. Reconsider Alpine only when patched ARM64 packages are available from a reviewed, trusted source and the exact final image passes the unchanged scan gate.
 - [ ] Continue with operator-authorized Amazon Linux staging acceptance; obtain the staging origin before running the HTTPS preflight, then verify persistence, backup/restore, compatibility and operational controls.
 - [ ] Obtain explicit operator sign-off and exact-digest scan evidence before any production Dockerfile change, merge of PR #10, or image promotion.
+
+
+### Latest container verification — 2026-12-20
+- [x] Verify PR #10 head `41f2b215cac46d837d5ab375e8d50d3e46c83f07`: Tests, Security, multi-architecture compatibility, Alpine diagnostic, Debian Trixie evaluation and Amazon Linux evaluation passed.
+- [x] Confirm Container Image Vulnerability Scan #50477906976: AMD64 passed; ARM64 failed only at the unchanged fixable HIGH/CRITICAL gate with the same BusyBox CVE-2026-124747 and SQLite CVE-2026-119586 package versions.
+- [x] Record exact run/job IDs and findings in [container vulnerability triage](container-vulnerability-triage.md).
+- [ ] Obtain an operator-authorized staging origin; run the HTTPS-only staging preflight and complete the Amazon Linux staging acceptance checklist.
+- [ ] Scan the exact staging image digest and obtain explicit operator sign-off before any production Dockerfile change, PR merge or image promotion.
+
+PR #10 remains draft/unmerged. No staging deployment has occurred. Do not weaken the vulnerability gate or promote the evaluation candidate based solely on CI results.
