@@ -57,13 +57,11 @@ Treat these resource values as conservative starting limits, not universal sizin
 6. Oversized API bodies and file uploads return HTTP 413.
 7. Confirm proxy and application logs contain no passwords, tokens, request bodies, submitted targets, or client IP addresses unless a documented lawful operational need requires them.
 
-
 ## Log handling and incident response
 - Apply the retention and access policy in the operations guide (Deployment log retention and access policy); the supplied Compose rotation is size-based (10 MiB per file, three files), not a time-based retention guarantee.
 - Restrict centralized logs and dashboards to named operators on private networks, protect collector credentials as secrets, and test rotation/deletion of local and exported copies.
 - Use the incident-response runbook for provider, Redis, abuse, secret-exposure, availability and database-integrity incidents. Keep the shared API limiter fail-closed during Redis outages.
 - Do not collect or retain request bodies, submitted targets, credentials, cookies, authorization headers or raw provider errors in operational logs.
-
 
 ## Outbound target validation
 - Public HTTPS fetches resolve hostnames once per connection attempt, reject the entire DNS answer set if any address is unsafe, and connect to the validated IP while preserving the original hostname for TLS SNI and certificate verification.
@@ -71,21 +69,17 @@ Treat these resource values as conservative starting limits, not universal sizin
 - The outbound address policy rejects non-global, reserved, multicast and IPv4-mapped destinations, plus IPv6 NAT64, 6to4 and Teredo transition ranges. This prevents transition-address encodings from bypassing ordinary private-address checks.
 - Keep deployment-level egress filtering enabled as defense in depth. Application validation is not a substitute for host/firewall/cloud-network controls; allow only required public provider traffic and block loopback, private, link-local, metadata-service and control-plane ranges.
 
-
 ## Outbound egress enforcement
 
 Use the [outbound egress policy guide](egress-policy.md) to configure host/container/cloud firewall controls, an FQDN-aware egress gateway, and a deployment verification checklist. Compose does not enforce outbound destination policy by itself. Validate the policy from the container network namespace before exposing the service; preserve application-level destination validation as defense in depth.
-
 
 ## Threat model
 
 Review the [ScopeForge threat model](threat-model.md) before public deployment and whenever authentication, data flows, providers, outbound networking or deployment topology changes. It documents current controls and known gaps; it is not an independent penetration test or production certification.
 
-
 ## Security regression tests and staging assessment
 
 Use the [security regression testing plan](security-regression-testing.md) to run local automated checks and prepare a separately authorized staging assessment. Passing CI is not an external penetration test or deployment certification.
-
 
 ## Reference TLS reverse proxy
 
@@ -102,13 +96,11 @@ Before use:
 
 The automated test checks that the reference file retains its baseline directives. It does not parse Nginx syntax, inspect a live certificate, prove the deployed proxy uses this file, or perform an external TLS scan. Run nginx -t after adapting the file and verify the actual staging deployment.
 
-
 ## Container image vulnerability scanning
 
 The Container Image Vulnerability Scan workflow builds the application image locally for pushes, pull requests, a weekly schedule, and manual runs. Trivy checks operating-system packages and installed application libraries, creates a SARIF report for GitHub code scanning, and fails the job when fixable HIGH or CRITICAL findings are present. Unfixed findings are reported according to scanner output but do not block this initial gate; review them and track remediation rather than treating them as safe.
 
 The scan uses a pinned GitHub Action and a pinned Trivy version. It does not publish the image, deploy it, or replace the Python dependency audit and release SBOM. Review findings in the repository's Security / code scanning area and rebuild after updating affected base images or dependencies.
-
 
 ## Container scan evidence and retention
 
@@ -116,4 +108,4 @@ Each container scan attempts to retain the Trivy SARIF and JSON vulnerability re
 
 ## Container vulnerability triage
 
-See [container vulnerability triage](container-vulnerability-triage.md) for the reviewed scan snapshot, exact workflow evidence, pip removal action, and remaining Debian OS-package findings. The recorded counts are tied to a specific commit and must be refreshed after each rebuild.
+See [container vulnerability triage](container-vulnerability-triage.md) for the Debian baseline, the separate Alpine runtime evaluation in draft PR #10, exact workflow evidence, and the compatibility/staging acceptance gates. The recorded counts are tied to specific scanned revisions and must be refreshed after each rebuild.

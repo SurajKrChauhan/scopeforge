@@ -1,0 +1,55 @@
+name: Alpine ARM64 package availability diagnostic
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-arm64-package-repositories:
+    name: Inspect ARM64 packages (${{ matrix.candidate }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - candidate: official-python-index
+            image: python:3.11-alpine3.25@sha256:da73c58e91dea2af2e5c9a8f0273ccfe8d707aa69efc76b3329e4e0c29f322c7
+          - candidate: arm64v8-python-manifest
+            image: arm64v8/python:3.11-alpine3.25@sha256:6613e2986ed2a8d79b8b17027fc27c4b7e0a1990a2f9c506a76bfc954f7839eb
+
+    steps:
+      - name: Set up ARM emulation
+        uses: docker/setup-qemu-action@1f40c72289eff860ee54a304f1438e3cff362e0a
+
+      - name: Pull pinned ARM64 candidate
+        env:
+          BASE_IMAGE: ${{ matrix.image }}
+        run: docker pull --platform linux/arm64 "$BASE_IMAGE"
+
+      - name: Verify architecture and inspect package availability
+        env:
+          BASE_IMAGE: ${{ matrix.image }}
+          CANDIDATE: ${{ matrix.candidate }}
+        run: |
+          set -euo pipefail
+          echo "Candidate: $CANDIDATE"
+          echo "Image: $BASE_IMAGE"
+          actual="$(docker run --rm --platform linux/arm64 --entrypoint uname "$BASE_IMAGE" -m)"
+          echo "Runtime architecture: $actual"
+          test "$actual" = "aarch64"
+          docker run --rm --platform linux/arm64 "$BASE_IMAGE" sh -euxc '
+            echo "=== Configured repositories ==="
+            cat /etc/apk/repositories
+            echo "=== Installed package versions before upgrade ==="
+            apk list --installed busybox busybox-binsh ssl_client sqlite-libs || true
+            echo "=== Repository candidates ==="
+            apk update
+            apk policy busybox busybox-binsh ssl_client sqlite-libs
+            echo "=== Package versions after upgrade ==="
+            apk upgrade --no-cache
+            apk list --installed busybox busybox-binsh ssl_client sqlite-libs
+          '

@@ -207,6 +207,66 @@ A feature is complete only after implementation, automated tests, and documentat
 - [x] Build the container image in CI and scan OS/application-library vulnerabilities on pull requests, main-branch pushes, weekly schedule and manual dispatch
 - [x] Upload Trivy SARIF findings to GitHub code scanning and fail CI for fixable HIGH/CRITICAL findings
 - [x] Retain per-run Trivy SARIF/JSON reports and a CycloneDX SBOM for the exact built image as uniquely named 30-day CI artifacts; validate report structure and record commit/run metadata
-- [x] Review the retained scan evidence and remove the fixed-vulnerable build-only pip installer from the runtime image (Debian HIGH findings had no fixed versions in the recorded snapshot; keep tracking and rescan).
-- [x] Rebuild and rescan: verify the pip installer is absent from the final image and confirm container smoke checks pass.
-- [ ] Reassess Debian HIGH findings when fixed package versions or a validated updated official base-image digest become available.
+- [x] Review the Debian scan evidence and remove the fixed-vulnerable build-only pip installer from the runtime image.
+- [x] Rebuild and rescan the Debian image; verify pip is absent and container smoke checks pass.
+- [x] Evaluate a pinned official Python 3.11 Alpine 3.25 runtime in draft PR #10; its recorded Trivy scan reports zero OS and Python package findings.
+- [ ] Complete Alpine musl/wheel compatibility, runtime security and authorized staging validation before deciding whether to replace the Debian base image.
+- [ ] Reassess Debian HIGH findings if the Debian base image remains in use.
+
+- [ ] Resolve the latest ARM64 Alpine scan gate: BusyBox CVE-2026-124747 and SQLite CVE-2026-119586 remain HIGH in the image scanned by run 50343252039; retain the blocking gate and update the pinned base/package source before rescanning.
+
+
+### Multi-architecture base-image evaluation update
+- [x] Evaluate an isolated Amazon Linux 2023 + Python 3.11 candidate on AMD64 and ARM64.
+- [x] Verify non-root, read-only-root, tmpfs write access, dropped capabilities, no-new-privileges and health checks on both architectures.
+- [x] Scan both exact candidate images with Trivy v0.69.3: zero OS and Python package vulnerability records on AMD64 and ARM64 in the recorded run 50360386855.
+- [x] Retain per-architecture Trivy reports and CycloneDX SBOMs (artifacts 17254933897 and 17254209683).
+- [x] Document the operator-run Amazon Linux staging acceptance gates in [amazon-linux-staging-acceptance.md](amazon-linux-staging-acceptance.md).
+- [ ] Complete authorized staging deployment, compatibility, persistence, backup/restore and operational acceptance for the Amazon Linux candidate.
+- [ ] Obtain explicit operator approval before changing the production Dockerfile, merging PR #10 or promoting the image.
+
+Latest production-image scan run 50364307320 still fails its Alpine ARM64 HIGH/CRITICAL gate (BusyBox CVE-2026-124747 and SQLite CVE-2026-119586); AMD64 passes. This is separate from the successful Amazon Linux evaluation. Keep the gate enabled and retain the Alpine findings as unresolved until a fresh exact-image scan passes. See [container vulnerability triage](container-vulnerability-triage.md) for exact evidence.
+
+
+## Latest container candidate verification (2026-12-18)
+- [x] Recheck all workflows on PR #10 head `ba45a1af9d91429dbd0df777618ae71cc2f25a58`; Tests, Security, multi-architecture compatibility, Alpine package diagnostic, Debian evaluation and Amazon Linux evaluation completed successfully.
+- [x] Confirm the exact production-image scan still fails only on Alpine ARM64 fixable HIGH findings; AMD64 passes.
+- [x] Confirm both tested pinned Alpine ARM64 candidates still expose BusyBox `1.38.0-r9` and SQLite `3.54.1-r0` with no newer APK repository candidate.
+- [x] Record the latest exact-run evidence in [container vulnerability triage](container-vulnerability-triage.md).
+- [ ] Run the documented Amazon Linux 2023 staging acceptance checklist in an operator-authorized staging environment; CI evaluation is not a staging deployment.
+- [ ] Repeat vulnerability scanning against the exact image digest selected for staging and retain the reports/SBOM.
+- [ ] Obtain explicit operator sign-off before changing the production Dockerfile, merging PR #10, or promoting/releasing an image.
+
+
+## Staging preflight automation
+- [x] Add a manually triggered, HTTPS-only, non-invasive staging smoke workflow for health, persistent-storage readiness, security headers/HSTS and unauthenticated protected-API rejection.
+- [x] Document the workflow's exact scope and limitations in the Amazon Linux staging acceptance checklist.
+- [ ] Run the preflight against an operator-authorized staging origin and complete the remaining manual acceptance checklist.
+
+
+## Latest container verification follow-up (2026-12-18)
+- [x] Recheck PR #10 head `b43c5e10f2082c7e86d5eb1bd2f9f4e1564fe8ea`: Tests, Security and multi-architecture runtime compatibility passed.
+- [x] Confirm the Amazon Linux 2023 evaluation passed on AMD64 and ARM64, including hardened runtime checks and the blocking fixable HIGH/CRITICAL scan gate (run 50370456489; evidence artifacts 17259836744 and 17260622546).
+- [x] Confirm the production-image scan remains blocked on Alpine ARM64 (run 50370456632); the same BusyBox CVE-2026-124747 and SQLite CVE-2026-119586 findings remain. AMD64 passed.
+- [x] Record exact run IDs, candidate digest, artifacts and remaining blockers in [container vulnerability triage](container-vulnerability-triage.md).
+- [ ] Obtain an operator-authorized staging origin and perform the documented HTTPS preflight.
+- [ ] Complete the full Amazon Linux staging acceptance checklist, including image digest verification, authentication/CSRF, SMTP, persistence, backup/restore, compatibility, monitoring and rollback.
+- [ ] Repeat the vulnerability scan against the exact staging image digest and obtain written operator sign-off before proposing any production Dockerfile change or merging PR #10.
+
+The Amazon Linux result is an evaluation-only point-in-time result; it does not mean staging or production deployment has occurred. Keep PR #10 draft and do not weaken the Alpine vulnerability gate.
+
+
+### Repeat ARM64 scan blocker — 2026-12-18
+- [x] Investigate the single failed workflow on PR head `b6b9ce7`: Container Image Vulnerability Scan run `50373287892`.
+- [x] Confirm AMD64 scan passed and ARM64 failed only at the fixable HIGH/CRITICAL gate; record the repeat BusyBox and SQLite CVEs in [container vulnerability triage](container-vulnerability-triage.md).
+- [ ] Resolve the ARM64 base/package availability issue with a verifiably patched image, then rerun the unchanged blocking scan on both architectures.
+- [ ] Keep Amazon Linux as evaluation-only until operator-authorized staging acceptance and exact-digest verification are complete.
+
+### Latest Alpine ARM64 package-availability decision — 2026-12-18
+- [x] Recheck PR #10 head `cbbfafefa6f07c3773696bf176fbb6c3e9e94075`: Tests, Security, multi-architecture compatibility, Debian Trixie evaluation and Amazon Linux evaluation passed; production-image scan did not.
+- [x] Confirm Container Image Vulnerability Scan #50375005411: AMD64 passed; ARM64 failed only at the unchanged fixable HIGH/CRITICAL gate.
+- [x] Confirm diagnostic #50375005489: both pinned ARM64 Alpine Python manifests expose only BusyBox-family `1.38.0-r9` and SQLite `3.54.1-r0` in configured v3.25 repositories; `apk policy` has no newer candidate and `apk upgrade` changes nothing.
+- [x] Record the exact CVEs, run/job IDs and evidence-based decision in [container vulnerability triage](container-vulnerability-triage.md).
+- [ ] Do not repeat the same Alpine v3.25 upgrade experiment. Reconsider Alpine only when patched ARM64 packages are available from a reviewed, trusted source and the exact final image passes the unchanged scan gate.
+- [ ] Continue with operator-authorized Amazon Linux staging acceptance; obtain the staging origin before running the HTTPS preflight, then verify persistence, backup/restore, compatibility and operational controls.
+- [ ] Obtain explicit operator sign-off and exact-digest scan evidence before any production Dockerfile change, merge of PR #10, or image promotion.
