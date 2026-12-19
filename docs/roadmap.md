@@ -261,3 +261,12 @@ The Amazon Linux result is an evaluation-only point-in-time result; it does not 
 - [x] Confirm AMD64 scan passed and ARM64 failed only at the fixable HIGH/CRITICAL gate; record the repeat BusyBox and SQLite CVEs in [container vulnerability triage](container-vulnerability-triage.md).
 - [ ] Resolve the ARM64 base/package availability issue with a verifiably patched image, then rerun the unchanged blocking scan on both architectures.
 - [ ] Keep Amazon Linux as evaluation-only until operator-authorized staging acceptance and exact-digest verification are complete.
+
+### Latest Alpine ARM64 package-availability decision — 2026-12-18
+- [x] Recheck PR #10 head `cbbfafefa6f07c3773696bf176fbb6c3e9e94075`: Tests, Security, multi-architecture compatibility, Debian Trixie evaluation and Amazon Linux evaluation passed; production-image scan did not.
+- [x] Confirm Container Image Vulnerability Scan #50375005411: AMD64 passed; ARM64 failed only at the unchanged fixable HIGH/CRITICAL gate.
+- [x] Confirm diagnostic #50375005489: both pinned ARM64 Alpine Python manifests expose only BusyBox-family `1.38.0-r9` and SQLite `3.54.1-r0` in configured v3.25 repositories; `apk policy` has no newer candidate and `apk upgrade` changes nothing.
+- [x] Record the exact CVEs, run/job IDs and evidence-based decision in [container vulnerability triage](container-vulnerability-triage.md).
+- [ ] Do not repeat the same Alpine v3.25 upgrade experiment. Reconsider Alpine only when patched ARM64 packages are available from a reviewed, trusted source and the exact final image passes the unchanged scan gate.
+- [ ] Continue with operator-authorized Amazon Linux staging acceptance; obtain the staging origin before running the HTTPS preflight, then verify persistence, backup/restore, compatibility and operational controls.
+- [ ] Obtain explicit operator sign-off and exact-digest scan evidence before any production Dockerfile change, merge of PR #10, or image promotion.
