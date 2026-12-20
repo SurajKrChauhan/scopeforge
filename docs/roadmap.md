@@ -280,3 +280,10 @@ The Amazon Linux result is an evaluation-only point-in-time result; it does not 
 - [ ] Scan the exact staging image digest and obtain explicit operator sign-off before any production Dockerfile change, PR merge or image promotion.
 
 PR #10 remains draft/unmerged. No staging deployment has occurred. Do not weaken the vulnerability gate or promote the evaluation candidate based solely on CI results.
+
+
+### Amazon Linux persistence regression automation
+- [x] Add a per-architecture CI check that mounts a named data volume, writes a non-sensitive marker as the unprivileged application user, removes the container, recreates it with the same volume, and verifies the marker remains readable.
+- [x] Link the CI persistence evidence to the operator staging checklist; the automated marker check supplements but does not replace SQLite backup/restore acceptance.
+- [ ] Verify both architecture jobs pass this new persistence step on the exact PR head.
+- [ ] Complete the real staging checklist and exact-image-digest scan before any production promotion.
