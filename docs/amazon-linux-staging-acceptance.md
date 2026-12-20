@@ -26,6 +26,7 @@ This checklist is for an operator-controlled staging environment only. Use stagi
 - [ ] Verify PID, memory, CPU, file-descriptor and temporary-storage limits are enforced by the deployment platform.
 - [ ] Verify the health endpoint responds and the persistent-storage readiness endpoint reflects database availability correctly.
 - [ ] Confirm shutdown/restart behavior does not corrupt SQLite data or leave temporary files containing sensitive information.
+- [ ] Review the Amazon Linux CI named-volume regression result, which writes a non-sensitive marker, removes/recreates the container, and verifies the marker persists; still perform the full SQLite backup/restore acceptance below.
 
 ## 3. HTTPS proxy and application checks
 
