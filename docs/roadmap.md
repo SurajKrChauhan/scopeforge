@@ -307,3 +307,11 @@ PR #10 remains draft/unmerged. CI candidate evaluation is not a staging deployme
 - [ ] Complete operator-authorized staging acceptance, exact staging-image digest scan and explicit sign-off before any production promotion or merge.
 
 The successful scan is point-in-time evidence for this PR workflow's built images. It is not a staging deployment or production approval. PR #10 remains draft/unmerged.
+
+
+### Post-documentation CI verification — 2026-12-20
+- [x] Recheck PR #10 head `cb873af9d32cd8d4390f5c57bb23366f8e5e2c04`: Tests #50648601581, Security #50648601579, multi-architecture compatibility #50648601621, Alpine ARM64 diagnostic #50648601577, Debian Trixie evaluation #50648601592, Amazon Linux evaluation #50648601626 and Container Image Vulnerability Scan #50648601611 all passed.
+- [x] Inspect the fresh dual-architecture production-candidate scan artifacts: AMD64 `17375147430` and ARM64 `17374748806`. Metadata matches run #50648601611 and the respective architectures; both Trivy reports contain zero OS/Python vulnerability records; CycloneDX 1.7 SBOMs contain 1,096 AMD64 and 1,095 ARM64 components.
+- [ ] Run operator-authorized staging acceptance and obtain explicit sign-off before production changes or merge.
+
+The scan artifacts identify the workflow's merge revision `a76038a0b381368c424d56f768b49006b1c70521`. PR #10 remains draft/unmerged; no staging deployment was performed.
