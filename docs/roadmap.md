@@ -297,3 +297,13 @@ PR #10 remains draft/unmerged. No staging deployment has occurred. Do not weaken
 - [ ] Scan the exact staging image digest and obtain explicit operator sign-off before production Dockerfile changes, merging PR #10 or promotion.
 
 PR #10 remains draft/unmerged. CI candidate evaluation is not a staging deployment or production approval.
+
+
+### Container scan metadata integrity and dual-architecture rescan — 2026-12-20
+- [x] Correct scan metadata serialization to write five separate ordered lines and validate repository, commit, run ID, architecture and scanner fields.
+- [x] Verify PR #10 head `0e31f681addc0922673555594b4f714aabe2818b`: Tests #50645456596, Security #50645456593, multi-architecture compatibility #50645456572, Alpine ARM64 diagnostic #50645456642, Debian Trixie evaluation #50645456648, Amazon Linux evaluation #50645456614 and Container Image Vulnerability Scan #50645456573 all completed successfully.
+- [x] Inspect both exact-run scan artifacts: AMD64 artifact `17374101818`, ARM64 artifact `17373014907`; metadata contains five distinct lines and identifies Trivy v0.69.3, run `50645456573`, and the correct architecture.
+- [x] Validate both Trivy JSON reports and CycloneDX 1.7 SBOMs. Each architecture reports zero vulnerability records across OS and Python package results; SBOM component counts are AMD64 1,096 and ARM64 1,095.
+- [ ] Complete operator-authorized staging acceptance, exact staging-image digest scan and explicit sign-off before any production promotion or merge.
+
+The successful scan is point-in-time evidence for this PR workflow's built images. It is not a staging deployment or production approval. PR #10 remains draft/unmerged.
