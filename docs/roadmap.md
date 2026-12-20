@@ -285,5 +285,15 @@ PR #10 remains draft/unmerged. No staging deployment has occurred. Do not weaken
 ### Amazon Linux persistence regression automation
 - [x] Add a per-architecture CI check that mounts a named data volume, writes a non-sensitive marker as the unprivileged application user, removes the container, recreates it with the same volume, and verifies the marker remains readable.
 - [x] Link the CI persistence evidence to the operator staging checklist; the automated marker check supplements but does not replace SQLite backup/restore acceptance.
-- [ ] Verify both architecture jobs pass this new persistence step on the exact PR head.
+- [x] Verify both architecture jobs pass this new persistence step on the exact PR head (Amazon Linux evaluation run `50642409641`; AMD64 and ARM64 persistence steps passed).
 - [ ] Complete the real staging checklist and exact-image-digest scan before any production promotion.
+
+
+### Latest persistence and multi-architecture verification — 2026-12-20
+- [x] Confirm PR #10 head `d135466990bb941924d807639b6832ccce44eb67`: Tests, Security, Alpine diagnostic, container vulnerability scan, multi-architecture compatibility, Debian Trixie evaluation and Amazon Linux evaluation all completed successfully.
+- [x] Confirm Amazon Linux named-volume persistence regression passed on both AMD64 and ARM64 in run `50642409641`.
+- [x] Confirm production-image scan run `50642409616` passed on both architectures; this is a fresh scan result for the current image and does not promote the isolated Amazon Linux candidate.
+- [ ] Obtain operator-authorized staging origin; run the HTTPS-only preflight and complete the Amazon Linux staging acceptance checklist.
+- [ ] Scan the exact staging image digest and obtain explicit operator sign-off before production Dockerfile changes, merging PR #10 or promotion.
+
+PR #10 remains draft/unmerged. CI candidate evaluation is not a staging deployment or production approval.
