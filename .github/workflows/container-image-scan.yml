@@ -96,12 +96,17 @@ jobs:
               data = json.loads(sbom.read_text(encoding='utf-8'))
               if data.get('bomFormat') != 'CycloneDX' or not data.get('components'):
                   raise SystemExit('Container SBOM is missing CycloneDX components')
-          Path('scan-metadata.txt').write_text(
-              f"repository={os.environ.get('GITHUB_REPOSITORY', '')}\\n"
-              f"commit={os.environ.get('GITHUB_SHA', '')}\\n"
-              f"run_id={os.environ.get('GITHUB_RUN_ID', '')}\\n"
-              f"architecture=linux/{os.environ.get('TARGET_ARCH', '')}\\n"
-              'scanner=Trivy v0.69.3\\n', encoding='utf-8')
+          metadata = (
+              f"repository={os.environ.get('GITHUB_REPOSITORY', '')}\n"
+              f"commit={os.environ.get('GITHUB_SHA', '')}\n"
+              f"run_id={os.environ.get('GITHUB_RUN_ID', '')}\n"
+              f"architecture=linux/{os.environ.get('TARGET_ARCH', '')}\n"
+              'scanner=Trivy v0.69.3\n')
+          Path('scan-metadata.txt').write_text(metadata, encoding='utf-8')
+          required = ('repository=', 'commit=', 'run_id=', 'architecture=linux/', 'scanner=')
+          lines = metadata.splitlines()
+          if len(lines) != len(required) or not all(line.startswith(prefix) for line, prefix in zip(lines, required)):
+              raise SystemExit('Scan metadata must contain five separate, ordered fields')
           PY
 
       - name: Upload scan reports and image SBOM
