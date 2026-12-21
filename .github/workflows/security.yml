@@ -40,7 +40,7 @@ jobs:
         with:
           languages: python,javascript-typescript
       - name: Autobuild
-        uses: github/codeql-action/autobuild@107d1bed955603d0450c957e04541fd3660ec063
+        uses: github/codeql-action/autobuild@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
       - name: Analyze
         uses: github/codeql-action/analyze@107d1bed955603d0450c957e04541fd3660ec063
         with:
