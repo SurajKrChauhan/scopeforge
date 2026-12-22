@@ -8,6 +8,24 @@ The current production Dockerfile has not been changed. The existing production-
 
 This checklist is for an operator-controlled staging environment only. Use staging assets, accounts, domains, mailboxes and data that the operator owns or is explicitly authorized to test. Do not run active checks against third-party systems.
 
+## Reproducible candidate build definition
+
+The evaluation-only multi-stage Dockerfile is now version-controlled at `deploy/amazonlinux/Dockerfile`. The Amazon Linux CI workflow builds this exact file on AMD64 and ARM64 rather than generating an untracked Dockerfile inside the workflow. The file remains separate from the production `Dockerfile`; it does not change the default image or approve promotion.
+
+For a controlled staging build, first select the exact immutable `BASE_IMAGE` digest recorded in the successful Amazon Linux evaluation artifact for the source commit under review. Do not substitute the moving `:2023` tag. Then, from the reviewed source checkout, build the architecture matching the staging host:
+
+```bash
+docker buildx build \
+  --platform linux/amd64 \
+  --file deploy/amazonlinux/Dockerfile \
+  --build-arg BASE_IMAGE='public.ecr.aws/amazonlinux/amazonlinux:2023@sha256:REPLACE_WITH_REVIEWED_64_HEX_DIGEST' \
+  --build-arg SCOPEFORGE_REVISION="$(git rev-parse HEAD)" \
+  --tag scopeforge:staging-candidate \
+  --load .
+```
+
+For an ARM64 host, change the platform to `linux/arm64`. Replace the placeholder only with the digest recorded in the reviewed CI evidence; the command is intentionally not directly runnable with the placeholder. Record the resulting local image ID/digest, source commit, base digest, architecture, and build environment. Run the full vulnerability scan against the exact image that will be deployed and retain its report and SBOM. This local build procedure is a reproducibility aid, not a substitute for CI, image provenance verification, staging acceptance, or operator approval.
+
 ## 1. Staging prerequisites
 
 - [ ] Record the staging owner, written authorization, assessment window, in-scope hostnames/IPs and emergency contact.
