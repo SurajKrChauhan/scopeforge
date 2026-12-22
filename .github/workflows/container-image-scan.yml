@@ -15,14 +15,36 @@ permissions:
 
 jobs:
   scan-container:
-    name: Build and scan container image
+    name: Scan linux/${{ matrix.arch }} container image
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
-      - name: Build local container image
-        run: docker build --tag scopeforge:ci --build-arg "SCOPEFORGE_REVISION=$GITHUB_SHA" .
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@1f40c72289eff860ee54a304f1438e3cff362e0a
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@37fe631027851001ddb9b187196cc803df7f5f0e
+
+      - name: Build target architecture image
+        run: |
+          docker buildx build \
+            --platform "linux/${{ matrix.arch }}" \
+            --load \
+            --tag scopeforge:ci \
+            --build-arg "SCOPEFORGE_REVISION=$GITHUB_SHA" .
+
+      - name: Verify image architecture
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
+        run: |
+          actual_arch="$(docker image inspect scopeforge:ci --format '{{.Os}}/{{.Architecture}}')"
+          test "$actual_arch" = "linux/$EXPECTED_ARCH"
 
       - name: Scan image and create SARIF report
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
@@ -56,6 +78,8 @@ jobs:
 
       - name: Validate reports and write scan metadata
         if: always()
+        env:
+          TARGET_ARCH: ${{ matrix.arch }}
         run: |
           python - <<'PY'
           import json
@@ -72,18 +96,24 @@ jobs:
               data = json.loads(sbom.read_text(encoding='utf-8'))
               if data.get('bomFormat') != 'CycloneDX' or not data.get('components'):
                   raise SystemExit('Container SBOM is missing CycloneDX components')
-          Path('scan-metadata.txt').write_text(
+          metadata = (
               f"repository={os.environ.get('GITHUB_REPOSITORY', '')}\n"
               f"commit={os.environ.get('GITHUB_SHA', '')}\n"
               f"run_id={os.environ.get('GITHUB_RUN_ID', '')}\n"
-              'scanner=Trivy v0.69.3\n', encoding='utf-8')
+              f"architecture=linux/{os.environ.get('TARGET_ARCH', '')}\n"
+              'scanner=Trivy v0.69.3\n')
+          Path('scan-metadata.txt').write_text(metadata, encoding='utf-8')
+          required = ('repository=', 'commit=', 'run_id=', 'architecture=linux/', 'scanner=')
+          lines = metadata.splitlines()
+          if len(lines) != len(required) or not all(line.startswith(prefix) for line, prefix in zip(lines, required)):
+              raise SystemExit('Scan metadata must contain five separate, ordered fields')
           PY
 
       - name: Upload scan reports and image SBOM
         if: always() && (hashFiles('trivy-results.sarif') != '' || hashFiles('trivy-results.json') != '' || hashFiles('scopeforge-container-sbom.cyclonedx.json') != '')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: scopeforge-container-security-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          name: scopeforge-container-security-${{ github.run_id }}-attempt-${{ github.run_attempt }}-${{ matrix.arch }}
           path: |
             trivy-results.sarif
             trivy-results.json
@@ -97,7 +127,7 @@ jobs:
         uses: github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063
         with:
           sarif_file: trivy-results.sarif
-          category: container-image
+          category: container-image-${{ matrix.arch }}
 
       - name: Fail on fixable high or critical vulnerabilities
         run: |

@@ -1,0 +1,131 @@
+name: Authorized staging smoke check
+
+on:
+  workflow_dispatch:
+    inputs:
+      staging_url:
+        description: "HTTPS origin of the operator-authorized staging deployment (for example https://staging.example.com)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scopeforge-staging-smoke
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    name: Verify authorized staging deployment
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check HTTPS health, readiness and authentication boundary
+        env:
+          STAGING_URL: ${{ inputs.staging_url }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import ssl
+          import urllib.error
+          import urllib.request
+          from urllib.parse import urlsplit
+
+          raw = os.environ["STAGING_URL"].strip()
+          try:
+              parsed = urlsplit(raw)
+              port = parsed.port
+          except ValueError as exc:
+              raise SystemExit(f"Invalid staging URL: {exc}")
+
+          if (
+              parsed.scheme != "https"
+              or not parsed.hostname
+              or parsed.username
+              or parsed.password
+              or parsed.query
+              or parsed.fragment
+              or parsed.path not in ("", "/")
+          ):
+              raise SystemExit("Provide only the HTTPS staging origin, without credentials, path, query or fragment.")
+
+          origin = f"https://{parsed.netloc}"
+          context = ssl.create_default_context()
+
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+
+          opener = urllib.request.build_opener(
+              urllib.request.HTTPSHandler(context=context),
+              NoRedirect(),
+          )
+
+          def get(path):
+              request = urllib.request.Request(
+                  origin + path,
+                  headers={"User-Agent": "ScopeForge-Staging-Smoke/1.0", "Accept": "application/json"},
+                  method="GET",
+              )
+              try:
+                  response = opener.open(request, timeout=15)
+              except urllib.error.HTTPError as exc:
+                  response = exc
+              except Exception as exc:
+                  raise SystemExit(f"Request failed for {path}: {type(exc).__name__}") from None
+              status = response.code
+              headers = response.headers
+              body = response.read(65536)
+              response.close()
+              return status, headers, body
+
+          def check_security_headers(headers, path):
+              expected = {
+                  "x-content-type-options": "nosniff",
+                  "x-frame-options": "DENY",
+                  "referrer-policy": "strict-origin-when-cross-origin",
+              }
+              for name, value in expected.items():
+                  actual = headers.get(name, "")
+                  if actual.lower() != value.lower():
+                      raise SystemExit(f"{path}: expected {name}: {value}; received {actual or 'missing'}")
+              hsts = headers.get("strict-transport-security", "").lower()
+              if "max-age=" not in hsts:
+                  raise SystemExit(f"{path}: missing HTTPS Strict-Transport-Security max-age")
+          
+          status, headers, body = get("/health")
+          if status != 200:
+              raise SystemExit(f"/health returned HTTP {status}, expected 200")
+          check_security_headers(headers, "/health")
+          try:
+              health = json.loads(body)
+          except Exception:
+              raise SystemExit("/health did not return valid JSON") from None
+          if health.get("status") != "ok":
+              raise SystemExit("/health JSON did not report status=ok")
+          print("PASS /health: application is live; version", health.get("version", "unknown"))
+
+          status, headers, body = get("/health/ready")
+          if status != 200:
+              raise SystemExit(f"/health/ready returned HTTP {status}, expected 200")
+          check_security_headers(headers, "/health/ready")
+          try:
+              ready = json.loads(body)
+          except Exception:
+              raise SystemExit("/health/ready did not return valid JSON") from None
+          if ready.get("status") != "ready" or ready.get("checks", {}).get("database") != "ok":
+              raise SystemExit("/health/ready did not confirm persistent database readiness")
+          print("PASS /health/ready: persistent storage reports ready")
+
+          status, headers, _ = get("/api/v1/providers/status")
+          if status != 401:
+              raise SystemExit(
+                  f"Unauthenticated protected API returned HTTP {status}; expected 401"
+              )
+          check_security_headers(headers, "/api/v1/providers/status")
+          print("PASS protected API: unauthenticated request rejected with HTTP 401")
+          print("PASS HTTPS certificate validation and no-redirect policy")
+          print("NOTE: this smoke check does not test login, SMTP, backup/restore, image digest, or penetration-test scope.")
+          PY

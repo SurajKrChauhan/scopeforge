@@ -1,0 +1,143 @@
+name: Debian Trixie runtime image evaluation
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  evaluate-debian:
+    name: Evaluate Debian Trixie linux/${{ matrix.arch }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@1f40c72289eff860ee54a304f1438e3cff362e0a
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@37fe631027851001ddb9b187196cc803df7f5f0e
+
+      - name: Generate isolated Debian evaluation Dockerfile
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+
+          source = Path("Dockerfile").read_text(encoding="utf-8")
+          lines = source.splitlines()
+          if not lines[0].startswith("FROM python:3.11-alpine3.25@sha256:"):
+              raise SystemExit("Unexpected production base image; refusing implicit rewrite")
+          source = source.replace(
+              lines[0],
+              "FROM python:3.11-slim-trixie@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34",
+              1,
+          )
+          source = source.replace(
+              "RUN apk update && apk upgrade --no-cache",
+              "RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*",
+              1,
+          )
+          source = source.replace(
+              "RUN addgroup -S scopeforge && adduser -S -G scopeforge -h /app scopeforge && mkdir -p /app/data && chown scopeforge:scopeforge /app/data",
+              "RUN groupadd --system scopeforge && useradd --system --gid scopeforge --home-dir /app --no-create-home scopeforge && mkdir -p /app/data && chown scopeforge:scopeforge /app/data",
+              1,
+          )
+          if "apk " in source or "FROM python:3.11-alpine" in source:
+              raise SystemExit("Alpine-specific instruction remains in evaluation Dockerfile")
+          if "apt-get upgrade -y" not in source or "groupadd --system scopeforge" not in source:
+              raise SystemExit("Debian transformations were incomplete")
+          Path("Dockerfile.debian-evaluation").write_text(source, encoding="utf-8")
+          PY
+
+      - name: Build target architecture Debian image
+        env:
+          TARGET_ARCH: ${{ matrix.arch }}
+        run: |
+          docker buildx build \
+            --platform "linux/${TARGET_ARCH}" \
+            --load \
+            --file Dockerfile.debian-evaluation \
+            --tag scopeforge:debian-evaluation \
+            --build-arg "SCOPEFORGE_REVISION=$GITHUB_SHA" .
+
+      - name: Verify architecture and runtime security
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          actual="$(docker image inspect scopeforge:debian-evaluation --format '{{.Os}}/{{.Architecture}}')"
+          test "$actual" = "linux/$EXPECTED_ARCH"
+          uid="$(docker run --rm --entrypoint id scopeforge:debian-evaluation -u scopeforge)"
+          gid="$(docker run --rm --entrypoint id scopeforge:debian-evaluation -g scopeforge)"
+          test "$uid" -gt 0
+          test "$gid" -gt 0
+          name="scopeforge-debian-evaluation"
+          docker run --detach --name "$name" \
+            --read-only \
+            --tmpfs /tmp:rw,noexec,nosuid,size=16m \
+            --tmpfs "/app/data:rw,noexec,nosuid,size=16m,uid=${uid},gid=${gid}" \
+            --cap-drop ALL \
+            --security-opt no-new-privileges:true \
+            -p 127.0.0.1:18000:8000 \
+            scopeforge:debian-evaluation
+          cleanup() { docker rm -f "$name" >/dev/null 2>&1 || true; }
+          trap cleanup EXIT
+          for attempt in $(seq 1 45); do
+            if [ "$(docker inspect --format '{{.State.Health.Status}}' "$name")" = healthy ]; then break; fi
+            sleep 2
+          done
+          test "$(docker inspect --format '{{.State.Health.Status}}' "$name")" = healthy
+          curl --fail --silent http://127.0.0.1:18000/health >/dev/null
+          docker exec "$name" python -c "import importlib.util, os; assert os.getuid() > 0; assert os.getgid() > 0; assert importlib.util.find_spec('pip') is None"
+          docker exec "$name" python -c "from pathlib import Path; Path('/app/data/.smoke').write_text('ok'); Path('/tmp/.smoke').write_text('ok')"
+
+      - name: Scan Debian evaluation image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: scopeforge:debian-evaluation
+          format: sarif
+          output: trivy-debian.sarif
+          vuln-type: os,library
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "0"
+          version: v0.69.3
+
+      - name: Generate complete vulnerability report
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: scopeforge:debian-evaluation
+          format: json
+          output: trivy-debian.json
+          vuln-type: os,library
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+          version: v0.69.3
+
+      - name: Generate CycloneDX SBOM
+        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c
+        with:
+          image: scopeforge:debian-evaluation
+          format: cyclonedx-json
+          output-file: scopeforge-debian-evaluation.cyclonedx.json
+          upload-artifact: false
+
+      - name: Upload evaluation evidence
+        if: always() && (hashFiles('trivy-debian.json') != '' || hashFiles('scopeforge-debian-evaluation.cyclonedx.json') != '')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: scopeforge-debian-evaluation-${{ github.run_id }}-attempt-${{ github.run_attempt }}-${{ matrix.arch }}
+          path: |
+            trivy-debian.sarif
+            trivy-debian.json
+            scopeforge-debian-evaluation.cyclonedx.json
+          if-no-files-found: warn
+          retention-days: 30

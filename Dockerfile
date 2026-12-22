@@ -1,4 +1,4 @@
-FROM python:3.11-slim-trixie@sha256:07d4824036af339fa1b6ef769cc99d9c10a141769538b52b3b597c84f7a7b535
+FROM python:3.11-alpine3.25@sha256:da73c58e91dea2af2e5c9a8f0273ccfe8d707aa69efc76b3329e4e0c29f322c7
 ARG SCOPEFORGE_VERSION=0.9.0
 ARG SCOPEFORGE_REVISION=unknown
 LABEL org.opencontainers.image.title="ScopeForge" \
@@ -8,8 +8,8 @@ LABEL org.opencontainers.image.title="ScopeForge" \
       org.opencontainers.image.source="https://github.com/SurajKrChauhan/scopeforge"
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
-RUN apt-get update && apt-get upgrade -y && apt-get clean && rm -rf /var/lib/apt/lists/*
-RUN groupadd --system scopeforge && useradd --system --gid scopeforge --home-dir /app scopeforge && mkdir -p /app/data && chown scopeforge:scopeforge /app/data
+RUN apk update && apk upgrade --no-cache
+RUN addgroup -S scopeforge && adduser -S -G scopeforge -h /app scopeforge && mkdir -p /app/data && chown scopeforge:scopeforge /app/data
 COPY requirements.lock .
 RUN python -m pip install --no-cache-dir --require-hashes -r requirements.lock \
     && python -m pip uninstall -y pip
