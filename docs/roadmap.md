@@ -213,7 +213,7 @@ A feature is complete only after implementation, automated tests, and documentat
 - [ ] Complete Alpine musl/wheel compatibility, runtime security and authorized staging validation before deciding whether to replace the Debian base image.
 - [ ] Reassess Debian HIGH findings if the Debian base image remains in use.
 
-- [ ] Resolve the latest ARM64 Alpine scan gate: BusyBox CVE-2026-124747 and SQLite CVE-2026-119586 remain HIGH in the image scanned by run 50343252039; retain the blocking gate and update the pinned base/package source before rescanning.
+- [x] Resolve the historical ARM64 Alpine scan gate recorded in run `50343252039`: a later exact-image dual-architecture scan (run `50651888900`) reports zero OS/Python vulnerability records on both architectures; keep the blocking gate enabled for future scans.
 
 
 ### Multi-architecture base-image evaluation update
@@ -315,3 +315,14 @@ The successful scan is point-in-time evidence for this PR workflow's built image
 - [ ] Run operator-authorized staging acceptance and obtain explicit sign-off before production changes or merge.
 
 The scan artifacts identify the workflow's merge revision `a76038a0b381368c424d56f768b49006b1c70521`. PR #10 remains draft/unmerged; no staging deployment was performed.
+
+
+### Latest PR #10 CI and container evidence — 2026-12-22
+- [x] Recheck current PR #10 head `ffa0c90a96280bae941d208538b1bf2d1a250486`: Tests #50651888818, Security #50651888877, Alpine ARM64 package diagnostic #50651888779, multi-architecture compatibility #50651888859, Container Image Vulnerability Scan #50651888900, Debian Trixie evaluation #50651888836 and Amazon Linux 2023 evaluation #50651888825 all completed successfully.
+- [x] Confirm both architecture jobs passed for multi-architecture compatibility, container vulnerability scan, Debian Trixie evaluation and Amazon Linux evaluation.
+- [x] Inspect exact-run container scan artifacts: AMD64 artifact `17376347807`, ARM64 artifact `17376757373`; each metadata file identifies repository, merge commit, run `50651888900`, architecture and Trivy v0.69.3 on five separate lines.
+- [x] Validate both Trivy JSON reports: zero OS and Python package vulnerability records. CycloneDX 1.7 SBOMs contain 1,096 AMD64 and 1,095 ARM64 components.
+- [ ] Obtain operator-authorized staging origin; run HTTPS preflight and complete the full staging acceptance checklist, including compatibility, SMTP, persistence, SQLite backup/restore, monitoring and rollback.
+- [ ] Scan the exact staging image digest and obtain explicit operator approval before production Dockerfile changes, merging PR #10 or image promotion.
+
+This is CI evidence for the PR workflow's built images, not a live staging deployment or production approval. PR #10 remains draft and unmerged.
