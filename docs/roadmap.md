@@ -326,3 +326,11 @@ The scan artifacts identify the workflow's merge revision `a76038a0b381368c424d5
 - [ ] Scan the exact staging image digest and obtain explicit operator approval before production Dockerfile changes, merging PR #10 or image promotion.
 
 This is CI evidence for the PR workflow's built images, not a live staging deployment or production approval. PR #10 remains draft and unmerged.
+
+
+### Reproducible Amazon Linux candidate build definition
+- [x] Add a version-controlled evaluation-only multi-stage Dockerfile at `deploy/amazonlinux/Dockerfile`, separate from the production Dockerfile.
+- [x] Update the Amazon Linux evaluation workflow to build the checked-in Dockerfile on both architectures with an immutable base-image digest resolved and recorded by the workflow.
+- [x] Document how an operator can rebuild the candidate using the exact reviewed base digest and source revision without treating the local build as staging approval.
+- [ ] Verify the updated workflow on both architectures and inspect the exact-run scan reports/SBOMs.
+- [ ] Complete operator-authorized staging acceptance and obtain explicit approval before any production image change, PR merge or promotion.
